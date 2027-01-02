@@ -10,7 +10,8 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch, ValidatedField, ValidatedTextArea } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { formatOrderTotal } from '../orders'
 import { describeLoadError } from '../loadError'
@@ -222,6 +223,14 @@ export function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose,
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
+  // The API's limits: names 1 to 200 characters, descriptions at most 1000, a
+  // base price of zero or more. Each name and description stays in its script.
+  const nameArRules = fieldRules({ label: m.nameAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const nameEnRules = fieldRules({ label: m.nameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const descArRules = fieldRules({ label: m.descAr, kind: 'arabicText', maxLength: 1000 }, lang)
+  const descEnRules = fieldRules({ label: m.descEn, kind: 'latinText', maxLength: 1000 }, lang)
+  const priceRules = fieldRules({ label: m.price, kind: 'number', required: true, minValue: 0 }, lang)
 
   useEffect(() => {
     if (!item) return
@@ -280,7 +289,13 @@ export function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose,
     const addOnsOk = addOnInputs.every((addOn) => addOn.nameAr && addOn.nameEn && addOn.price >= 0 && Number.isFinite(addOn.price)) &&
       new Set(addOnInputs.map((addOn) => addOn.nameEn.toLowerCase())).size === addOnInputs.length &&
       addOns.every((addOn) => addOn.price.trim() !== '')
-    if (!categoryId || !nameAr.trim() || !nameEn.trim() || price.trim() === '' || !Number.isFinite(basePrice) || basePrice < 0 || !sizesOk || !addOnsOk) {
+    if (
+      !categoryId ||
+      invalidFields([nameAr, nameArRules], [nameEn, nameEnRules], [descAr, descArRules], [descEn, descEnRules], [price, priceRules]) ||
+      !sizesOk ||
+      !addOnsOk
+    ) {
+      setShowErrors(true)
       setError(m.invalid)
       return
     }
@@ -379,23 +394,13 @@ export function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose,
           </select>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="item-name-ar" label={m.nameAr}>
-            <input id="item-name-ar" type="text" maxLength={200} value={nameAr} onChange={(event) => setNameAr(event.target.value)} className={INPUT} />
-          </Field>
-          <Field id="item-name-en" label={m.nameEn}>
-            <input id="item-name-en" type="text" dir="ltr" maxLength={200} value={nameEn} onChange={(event) => setNameEn(event.target.value)} className={INPUT} />
-          </Field>
-          <Field id="item-desc-ar" label={m.descAr}>
-            <textarea id="item-desc-ar" rows={2} maxLength={1000} value={descAr} onChange={(event) => setDescAr(event.target.value)} className={INPUT} />
-          </Field>
-          <Field id="item-desc-en" label={m.descEn}>
-            <textarea id="item-desc-en" rows={2} dir="ltr" maxLength={1000} value={descEn} onChange={(event) => setDescEn(event.target.value)} className={INPUT} />
-          </Field>
+          <ValidatedField id="item-name-ar" label={m.nameAr} value={nameAr} onChange={setNameAr} rules={nameArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={200} />
+          <ValidatedField id="item-name-en" label={m.nameEn} value={nameEn} onChange={setNameEn} rules={nameEnRules} showErrors={showErrors} inputClassName={INPUT} dir="ltr" maxLength={200} />
+          <ValidatedTextArea id="item-desc-ar" label={m.descAr} value={descAr} onChange={setDescAr} rules={descArRules} showErrors={showErrors} inputClassName={INPUT} rows={2} maxLength={1000} />
+          <ValidatedTextArea id="item-desc-en" label={m.descEn} value={descEn} onChange={setDescEn} rules={descEnRules} showErrors={showErrors} inputClassName={INPUT} rows={2} dir="ltr" maxLength={1000} />
         </div>
         {item && <p className="text-[11px] text-stone-500">{m.descNote}</p>}
-        <Field id="item-price" label={m.price}>
-          <input id="item-price" type="number" inputMode="decimal" min={0} step="0.01" dir="ltr" value={price} onChange={(event) => setPrice(event.target.value)} className={INPUT} />
-        </Field>
+        <ValidatedField id="item-price" label={m.price} value={price} onChange={setPrice} rules={priceRules} showErrors={showErrors} inputClassName={INPUT} type="number" inputMode="decimal" min={0} step="0.01" dir="ltr" />
         <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
           <span className="text-sm font-bold text-stone-700">{m.visible}</span>
           <Switch checked={visible} onChange={() => setVisible((value) => !value)} label={m.visible} />

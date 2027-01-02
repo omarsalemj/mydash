@@ -7,7 +7,8 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { ChevronDownIcon, EditIcon, PlusIcon, SearchIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, INPUT, LoadingPanel, Pill, ValidatedField, ValidatedTextArea } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { countNoun } from '../plural'
 import { describeLoadError } from '../loadError'
@@ -177,8 +178,13 @@ function RoleForm({ t, lang, api, role, catalog, templates, onClose, onDone }: {
     return lang === 'ar' ? first.groupNameAr || first.groupNameEn || first.module : first.groupNameEn || first.module
   }
 
-  const nameValid = name.trim().length > 0 && name.length <= 100
-  const canSave = nameValid && description.length <= 500 && keys.length > 0
+  // The API's own limits: a role name of 1 to 100 characters and a description
+  // of at most 500. A role name is free text, since roles are named in either
+  // language.
+  const nameRules = fieldRules({ label: r.name, kind: 'text', required: true, maxLength: 100 }, lang)
+  const descriptionRules = fieldRules({ label: r.description, kind: 'text', maxLength: 500 }, lang)
+  const nameValid = !invalidFields([name, nameRules])
+  const canSave = nameValid && !invalidFields([description, descriptionRules]) && keys.length > 0
   const searchNeedle = permissionSearch.trim().toLowerCase()
 
   const filteredGroups = useMemo(() => {
@@ -346,12 +352,8 @@ function RoleForm({ t, lang, api, role, catalog, templates, onClose, onDone }: {
     >
       <form className="grid gap-4 text-[15px] [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">{error}</p>}
-        <Field id="role-name" label={r.name}>
-          <input id="role-name" type="text" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className={ROLE_INPUT} />
-        </Field>
-        <Field id="role-description" label={r.description}>
-          <textarea id="role-description" rows={2} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} className={`${INPUT} !text-[15px]`} />
-        </Field>
+        <ValidatedField id="role-name" label={r.name} value={name} onChange={setName} rules={nameRules} inputClassName={ROLE_INPUT} maxLength={100} />
+        <ValidatedTextArea id="role-description" label={r.description} value={description} onChange={setDescription} rules={descriptionRules} inputClassName={`${INPUT} !text-[15px]`} rows={2} maxLength={500} />
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
