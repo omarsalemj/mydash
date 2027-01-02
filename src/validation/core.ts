@@ -94,6 +94,14 @@ export function minValueError<T extends string>(min: number, message: T): Rule<T
   }
 }
 
+/** A value that must be above a floor, not just at it: an offer price over zero. */
+export function greaterThanError<T extends string>(min: number, message: T): Rule<T> {
+  return (value) => {
+    const parsed = numeric(value)
+    return parsed !== null && parsed <= min ? message : null
+  }
+}
+
 export function maxValueError<T extends string>(max: number, message: T): Rule<T> {
   return (value) => {
     const parsed = numeric(value)

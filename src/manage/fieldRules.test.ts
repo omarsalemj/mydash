@@ -29,6 +29,14 @@ describe('fieldRules', () => {
     expect(firstError('abc', price)).toBe('أرقام بس، من غير حروف. مثال: 25.50')
   })
 
+  it('refuses a price that is not above zero, in both languages', () => {
+    const ar = fieldRules({ label: 'سعر العرض', kind: 'number', required: true, greaterThan: 0 }, 'ar')
+    expect(firstError('0', ar)).toBe('لازم تكون أكبر من 0.')
+    expect(firstError('0.5', ar)).toBeNull()
+    const en = fieldRules({ label: 'Offer price', kind: 'number', required: true, greaterThan: 0 }, 'en')
+    expect(firstError('0', en)).toBe('It has to be more than 0.')
+  })
+
   it('names the field in a required message', () => {
     const rules = fieldRules({ label: 'رقم الفرع', kind: 'phone', required: true }, 'ar')
     expect(firstError('', rules)).toBe('رقم الفرع مطلوب.')

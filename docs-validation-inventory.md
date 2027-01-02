@@ -7,6 +7,20 @@ brackets are the ones the API itself enforces (mirrored exactly).
 Status: **done** = uses `ValidatedField` / `ValidatedTextArea` with shared rules
 and a save guard built from the same rules. **pending** = still the old markup.
 
+## Where the branch stands
+
+Done: CategoriesPage (2), AddOnsPage (3), PaymentsPage (5 per method),
+StaffPage (3), MenuItemsPage (5 main fields; the size and add-on row inputs
+still pending), RolesPage (2). That is 5 screens fully converted.
+
+Still pending, in the order the work should continue: OffersPage,
+DailyOffersPage, CouponsPage, BranchesPage, SettingsPage, LoyaltyPage,
+then the dialogs, the orders-history filters and the branch selector.
+
+`greaterThan` is in the shared spec for the prices the API insists are above
+zero (offer price, daily override price, coupon value); `greaterThan(0)` reads
+"must be more than 0" in both languages.
+
 ## Covered in this branch
 
 | File | Field (id) | Holds | Rule |
