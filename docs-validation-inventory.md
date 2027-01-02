@@ -160,10 +160,14 @@ No free-text inputs; category and item screens above carry the fields.
 
 ## What "done" means here
 
-`ValidatedField` shows the error while the user types (leniently: an unfinished
-value is not an error), on blur, and after a refused save; the message names the
-field, says what is wrong and what to type instead; the input gets
-`aria-invalid` and a red border; the message is tied with `aria-describedby` and
-lives in a polite live region. The same rules are used by `invalidFields(...)`
+`ValidatedField` judges the value on every keystroke, strictly: a Latin letter
+in an Arabic name, a phone that cannot be Egyptian, a price that is not a number
+and an email without an @ are flagged the moment they are typed, and the message
+replaces itself as the value improves. The only thing held back is the required
+error on a field that is still empty and has never been touched, so a fresh form
+does not open covered in red. The message names the field, says what is wrong and
+what to type instead; the input gets `aria-invalid` and a red border; the message
+is tied with `aria-describedby` and lives in a polite live region. Nothing
+reformats what is typed. The same rules are used by `invalidFields(...)`
 in the save handler, so a save can never refuse something the form has not
 already flagged, and the server's own errors still surface as before.

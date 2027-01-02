@@ -54,10 +54,15 @@ describe('phone', () => {
     expect(firstError('hello', rules)).toBe('phone')
   })
 
-  it('stays quiet on an unfinished number while typing, and refuses it once the field is left', () => {
-    expect(liveError('010', rules, false)).toBeNull()
-    expect(liveError('0101234', rules, false)).toBeNull()
-    expect(liveError('010', rules, true)).toBe('phone')
+  it('flags an unfinished number on the keystroke that leaves it unfinished', () => {
+    expect(liveError('010', rules, false)).toBe('phone')
+    expect(liveError('0101234', rules, false)).toBe('phone')
+    expect(liveError('01012345678', rules, false)).toBeNull()
+  })
+
+  it('can still read a half-typed number leniently when a caller asks it to', () => {
+    expect(phoneError('phone')('010', false)).toBeNull()
+    expect(phoneError('phone')('010', true)).toBe('phone')
   })
 
   it('reports a wrong number immediately, even mid-typing', () => {

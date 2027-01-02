@@ -6,10 +6,11 @@
 // fallbacks so it does not depend on any Tailwind theme being configured.
 //
 // A rule answers one question about the value typed so far: is it wrong, and
-// which message says why. `strict` is false while the user is still typing and
-// true once the field has been left or a save has been refused, so a rule for a
-// value that is only complete at the end (a phone number) stays quiet mid-word
-// and still refuses an unfinished value at save time.
+// which message says why. A field is judged on every keystroke - the message and
+// the border change the moment what is typed stops being right - so nothing is
+// deferred to blur. `strict` exists for callers that want the gentler reading of
+// a value that is only complete at the end (a phone number mid-word); the
+// dashboard does not: it judges strictly from the first character.
 
 export type Rule<T extends string = string> = (value: string, strict?: boolean) => T | null
 
@@ -49,8 +50,8 @@ export function latinOnlyError<T extends string>(message: T): Rule<T> {
 }
 
 // An Egyptian number: a mobile on 010/011/012/015 plus eight digits, a landline,
-// or a full international number. While typing, a number that could still grow
-// into one of those is not an error; a number that cannot, is.
+// or a full international number. With `strict` false an unfinished number that
+// could still grow into one of those passes, for callers that want that.
 const EG_MOBILE = /^(?:\+?20|0020|0)?1[0125]\d{8}$/
 const EG_LANDLINE = /^(?:\+?20|0020|0)?[2-9]\d{7,8}$/
 const EG_MOBILE_TYPING = /^(?:\+?20|0020|0)?(?:1(?:[0125]\d{0,8})?|[2-9]\d{0,9})?$/
@@ -161,18 +162,20 @@ export function firstError<T extends string>(value: string, rules: Rule<T>[]): T
 /**
  * The error to show right now.
  *
- * Visible as soon as the field has content that is wrong, or as soon as it has
- * been left (blurred). An untouched, empty field stays quiet, so a fresh form is
- * not a wall of red; a submit marks every field touched and shows them all.
- * While the field is untouched the rules judge leniently, so an unfinished
- * value is not reported as wrong mid-word.
+ * Every keystroke is judged strictly, so a Latin letter in an Arabic name, a
+ * phone that cannot be Egyptian, a price that is not a number or an email
+ * without an @ is flagged and worded the moment it is typed, and the message
+ * replaces itself as the value improves. The one thing held back is the
+ * required error on a field that is still empty and has never been touched, so a
+ * fresh form does not open covered in red; a submit marks every field touched
+ * and shows them all.
  */
 export function liveError<T extends string>(
   value: string,
   rules: Rule<T>[],
   touched: boolean,
 ): T | null {
-  const error = evaluate(value, rules, touched)
+  const error = evaluate(value, rules, true)
   if (!error) return null
   if (touched) return error
   return value.trim() ? error : null

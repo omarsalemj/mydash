@@ -27,6 +27,22 @@ describe('ValidatedField', () => {
     expect(screen.queryByText('الاسم بالعربية بالحروف العربية بس. شيل الحروف الإنجليزية.')).toBeNull()
   })
 
+  it('judges every keystroke strictly, with no wait for blur', async () => {
+    const user = userEvent.setup()
+    function Phone() {
+      const [value, setValue] = useState('')
+      return <ValidatedField id="ph" label="رقم الفرع" value={value} onChange={setValue} rules={fieldRules({ label: 'رقم الفرع', kind: 'phone', required: true }, 'ar')} />
+    }
+    render(<Phone />)
+    const input = screen.getByLabelText('رقم الفرع')
+    expect(input).not.toHaveAttribute('aria-invalid')
+    await user.type(input, '0')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(/رقم مصري من 11 رقم/)).toBeInTheDocument()
+    await user.type(input, '1012345678')
+    expect(input).not.toHaveAttribute('aria-invalid')
+  })
+
   it('announces the message through a live region', async () => {
     const user = userEvent.setup()
     const { container } = render(<Harness />)
