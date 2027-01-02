@@ -12,6 +12,8 @@ import { getApiErrorMessage } from '../errorMessages'
 import type { Lang, T } from '../i18n'
 import { isStrongPassword } from '../setPassword'
 import { PageHeading } from '../components/PageHeading'
+import { ValidatedField, ValidatedTextArea } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { PasswordInput } from '../components/PasswordInput'
 import {
   buildBranchHoursFromSettings,
@@ -90,6 +92,17 @@ export default function SettingsPage({
   )
   const [savedSnapshot, setSavedSnapshot] = useState<RestaurantSettings>(settings)
   const [savingCard, setSavingCard] = useState<'branch' | 'hours' | 'kitchen' | 'payments' | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
+  const fieldLang: Lang = lang === 'ar' ? 'ar' : 'en'
+  // The restaurant name and address are what a customer sees, so they are
+  // required; the phone is optional but has to be a number a driver can dial.
+  // Opening hours are times, so their shape is the browser's and the only thing
+  // left to hold is that they are there at all.
+  const nameRules = fieldRules({ label: t.settingsPage.restaurantName, kind: 'text', required: true }, fieldLang)
+  const phoneRules = fieldRules({ label: t.settingsPage.branchPhone, kind: 'phone' }, fieldLang)
+  const addressRules = fieldRules({ label: t.settingsPage.address, kind: 'text', required: true }, fieldLang)
+  const fromRules = fieldRules({ label: t.settingsPage.from, required: true }, fieldLang)
+  const toRules = fieldRules({ label: t.settingsPage.to, required: true }, fieldLang)
   const [delivery, setDelivery] = useState<DeliverySettings | null>(null)
   const [deliveryLoaded, setDeliveryLoaded] = useState(!api)
   const [syncedBranchId, setSyncedBranchId] = useState<string | null>(null)
@@ -177,6 +190,19 @@ export default function SettingsPage({
     setSettings((current) => ({ ...current, workingHours: { ...current.workingHours, ...partial } }))
 
   const handleSaveCard = async (card: 'branch' | 'hours') => {
+    const wrong = card === 'branch'
+      ? invalidFields([settings.restaurantName, nameRules], [settings.branchPhone, phoneRules], [settings.address, addressRules])
+      : invalidFields(
+        [settings.workingHours.weekdaysFrom, fromRules],
+        [settings.workingHours.weekdaysTo, toRules],
+        [settings.workingHours.fridayFrom, fromRules],
+        [settings.workingHours.fridayTo, toRules],
+      )
+    if (wrong) {
+      setShowErrors(true)
+      onToast(t.settingsPage.saveError, 'error')
+      return
+    }
     if (!api) {
       onToast(t.settingsPage.saveError, 'error')
       return
@@ -329,35 +355,10 @@ export default function SettingsPage({
             }
           >
             <div className="grid gap-4 md:grid-cols-2">
-              <Field id="settings-name" label={s.restaurantName}>
-                <input
-                  id="settings-name"
-                  type="text"
-                  value={settings.restaurantName}
-                  onChange={(event) => patch({ restaurantName: event.target.value })}
-                  className={INPUT}
-                />
-              </Field>
-              <Field id="settings-phone" label={s.branchPhone}>
-                <input
-                  id="settings-phone"
-                  type="tel"
-                  dir="ltr"
-                  value={settings.branchPhone}
-                  onChange={(event) => patch({ branchPhone: event.target.value })}
-                  className={`${INPUT} text-start tabular-nums`}
-                />
-              </Field>
+              <ValidatedField id="settings-name" label={s.restaurantName} value={settings.restaurantName} onChange={(value) => patch({ restaurantName: value })} rules={nameRules} showErrors={showErrors} inputClassName={INPUT} />
+              <ValidatedField id="settings-phone" label={s.branchPhone} value={settings.branchPhone} onChange={(value) => patch({ branchPhone: value })} rules={phoneRules} showErrors={showErrors} inputClassName={`${INPUT} text-start tabular-nums`} type="tel" dir="ltr" />
               <div className="md:col-span-2">
-                <Field id="settings-address" label={s.address}>
-                  <textarea
-                    id="settings-address"
-                    rows={2}
-                    value={settings.address}
-                    onChange={(event) => patch({ address: event.target.value })}
-                    className={`${INPUT} !min-h-20 h-auto resize-y py-2.5`}
-                  />
-                </Field>
+                <ValidatedTextArea id="settings-address" label={s.address} value={settings.address} onChange={(value) => patch({ address: value })} rules={addressRules} showErrors={showErrors} inputClassName={`${INPUT} !min-h-20 h-auto resize-y py-2.5`} rows={2} />
               </div>
             </div>
 
@@ -444,52 +445,16 @@ export default function SettingsPage({
               <div className="rounded-xl border border-line/80 bg-cream-50/35 p-4">
                 <p className="mb-3 text-xs font-bold text-ink-900">{s.weekdays}</p>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field id="settings-weekdays-from" label={s.from}>
-                    <input
-                      id="settings-weekdays-from"
-                      type="time"
-                      dir="ltr"
-                      value={settings.workingHours.weekdaysFrom}
-                      onChange={(event) => patchHours({ weekdaysFrom: event.target.value })}
-                      className={`${INPUT} bg-white tabular-nums`}
-                    />
-                  </Field>
-                  <Field id="settings-weekdays-to" label={s.to}>
-                    <input
-                      id="settings-weekdays-to"
-                      type="time"
-                      dir="ltr"
-                      value={settings.workingHours.weekdaysTo}
-                      onChange={(event) => patchHours({ weekdaysTo: event.target.value })}
-                      className={`${INPUT} bg-white tabular-nums`}
-                    />
-                  </Field>
+                  <ValidatedField id="settings-weekdays-from" label={s.from} value={settings.workingHours.weekdaysFrom} onChange={(value) => patchHours({ weekdaysFrom: value })} rules={fromRules} showErrors={showErrors} inputClassName={`${INPUT} bg-white tabular-nums`} type="time" dir="ltr" />
+                  <ValidatedField id="settings-weekdays-to" label={s.to} value={settings.workingHours.weekdaysTo} onChange={(value) => patchHours({ weekdaysTo: value })} rules={toRules} showErrors={showErrors} inputClassName={`${INPUT} bg-white tabular-nums`} type="time" dir="ltr" />
                 </div>
               </div>
 
               <div className="rounded-xl border border-line/80 bg-cream-50/35 p-4">
                 <p className="mb-3 text-xs font-bold text-ink-900">{s.friday}</p>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field id="settings-friday-from" label={s.from}>
-                    <input
-                      id="settings-friday-from"
-                      type="time"
-                      dir="ltr"
-                      value={settings.workingHours.fridayFrom}
-                      onChange={(event) => patchHours({ fridayFrom: event.target.value })}
-                      className={`${INPUT} bg-white tabular-nums`}
-                    />
-                  </Field>
-                  <Field id="settings-friday-to" label={s.to}>
-                    <input
-                      id="settings-friday-to"
-                      type="time"
-                      dir="ltr"
-                      value={settings.workingHours.fridayTo}
-                      onChange={(event) => patchHours({ fridayTo: event.target.value })}
-                      className={`${INPUT} bg-white tabular-nums`}
-                    />
-                  </Field>
+                  <ValidatedField id="settings-friday-from" label={s.from} value={settings.workingHours.fridayFrom} onChange={(value) => patchHours({ fridayFrom: value })} rules={fromRules} showErrors={showErrors} inputClassName={`${INPUT} bg-white tabular-nums`} type="time" dir="ltr" />
+                  <ValidatedField id="settings-friday-to" label={s.to} value={settings.workingHours.fridayTo} onChange={(value) => patchHours({ fridayTo: value })} rules={toRules} showErrors={showErrors} inputClassName={`${INPUT} bg-white tabular-nums`} type="time" dir="ltr" />
                 </div>
               </div>
             </div>
