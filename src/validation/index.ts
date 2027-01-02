@@ -12,6 +12,7 @@ export {
   integerError,
   minValueError,
   greaterThanError,
+  lessThanError,
   maxValueError,
   percentError,
   urlError,

@@ -9,7 +9,8 @@ import { formatOrderTotal } from '../orders'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput, ValidatedField } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
 
@@ -242,15 +243,34 @@ function CouponForm({ t, lang, api, coupon, onClose, onDone }: {
   const o = c.coupons
   const [draft, setDraft] = useState<Draft>(() => (coupon ? draftFromCoupon(coupon) : emptyDraft()))
   const [error, setError] = useState<string | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
   const free = draft.discountType === 'FreeDelivery'
 
+  // The API's rules for a coupon: a code of 3 to 32 Latin letters, digits, dashes
+  // or underscores, both titles required, a discount above zero (a percentage at
+  // most 100), the caps above zero when they are set, and a window that ends
+  // after it starts.
+  const codeRules = fieldRules({ label: o.code, kind: 'code', required: true, pattern: /^[A-Za-z0-9_-]{3,32}$/, codeHint: o.codeHint }, lang)
+  const titleArRules = fieldRules({ label: c.offers.titleAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const titleEnRules = fieldRules({ label: c.offers.titleEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const percentValueRules = fieldRules({ label: o.valuePercent, kind: 'percent', required: true, greaterThan: 0 }, lang)
+  const amountValueRules = fieldRules({ label: o.valueAmount, kind: 'number', required: true, greaterThan: 0 }, lang)
+  const valueRules = draft.discountType === 'Percentage' ? percentValueRules : amountValueRules
+  const maxRules = fieldRules({ label: o.maxDiscount, kind: 'number', greaterThan: 0 }, lang)
+  const minRules = fieldRules({ label: o.minOrder, kind: 'number', minValue: 0 }, lang)
+  const usesRules = fieldRules({ label: o.maxUses, kind: 'integer', minValue: 1 }, lang)
+  const perCustomerRules = fieldRules({ label: o.maxUsesPerCustomer, kind: 'integer', minValue: 1 }, lang)
+  const startsRules = fieldRules({ label: o.starts, required: true }, lang)
+  const endsRules = fieldRules({ label: o.ends, required: true, after: draft.startsAt }, lang)
+
   const submit = async () => {
     setError(null)
     const code = draft.code.trim()
     if (!isValidCouponCode(code)) {
+      setShowErrors(true)
       setError(o.invalidCode)
       return
     }
@@ -262,11 +282,23 @@ function CouponForm({ t, lang, api, coupon, onClose, onDone }: {
     const totalUses = optionalNumber(draft.maxTotalUses)
     const perCustomer = optionalNumber(draft.maxUsesPerCustomer)
     if (
-      !draft.titleAr.trim() || !draft.titleEn.trim() || !startsAtUtc || !endsAtUtc ||
+      invalidFields(
+        [draft.code, codeRules],
+        [draft.titleAr, titleArRules],
+        [draft.titleEn, titleEnRules],
+        [draft.discountValue, valueRules],
+        [draft.maxDiscountAmount, maxRules],
+        [draft.minOrderSubTotal, minRules],
+        [draft.maxTotalUses, usesRules],
+        [draft.maxUsesPerCustomer, perCustomerRules],
+        [draft.startsAt, startsRules],
+        [draft.endsAt, endsRules],
+      ) ||
+      !startsAtUtc || !endsAtUtc ||
       Date.parse(endsAtUtc) <= Date.parse(startsAtUtc) ||
-      (!free && (!draft.discountValue.trim() || !Number.isFinite(value) || value <= 0 || (draft.discountType === 'Percentage' && value > 100))) ||
       max === 'bad' || min === 'bad' || totalUses === 'bad' || perCustomer === 'bad'
     ) {
+      setShowErrors(true)
       setError(o.invalid)
       return
     }
@@ -356,43 +388,23 @@ function CouponForm({ t, lang, api, coupon, onClose, onDone }: {
     >
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
-        <Field id="coupon-code" label={o.code} hint={o.codeHint}>
-          <input id="coupon-code" type="text" dir="ltr" maxLength={32} autoCapitalize="characters" value={draft.code} onChange={(event) => patch({ code: event.target.value.toUpperCase() })} className={`${INPUT} text-start`} />
-        </Field>
+        <ValidatedField id="coupon-code" label={o.code} hint={o.codeHint} value={draft.code} onChange={(value) => patch({ code: value.toUpperCase() })} rules={codeRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={32} autoCapitalize="characters" />
         <Field id="coupon-type" label={o.type}>
           <select id="coupon-type" value={draft.discountType} onChange={(event) => patch({ discountType: event.target.value as CouponDiscountType })} className={INPUT}>
             {COUPON_DISCOUNT_TYPES.map((value) => <option key={value} value={value}>{o.types[value]}</option>)}
           </select>
         </Field>
-        <Field id="coupon-title-ar" label={c.offers.titleAr}>
-          <input id="coupon-title-ar" type="text" maxLength={200} value={draft.titleAr} onChange={(event) => patch({ titleAr: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="coupon-title-en" label={c.offers.titleEn}>
-          <input id="coupon-title-en" type="text" maxLength={200} dir="ltr" value={draft.titleEn} onChange={(event) => patch({ titleEn: event.target.value })} className={`${INPUT} text-start`} />
-        </Field>
+        <ValidatedField id="coupon-title-ar" label={c.offers.titleAr} value={draft.titleAr} onChange={(value) => patch({ titleAr: value })} rules={titleArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={200} />
+        <ValidatedField id="coupon-title-en" label={c.offers.titleEn} value={draft.titleEn} onChange={(value) => patch({ titleEn: value })} rules={titleEnRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={200} />
         {!free && (
-          <Field id="coupon-value" label={draft.discountType === 'Percentage' ? o.valuePercent : o.valueAmount}>
-            <input id="coupon-value" type="number" min="0" step="0.01" inputMode="decimal" value={draft.discountValue} onChange={(event) => patch({ discountValue: event.target.value })} className={INPUT} />
-          </Field>
+          <ValidatedField id="coupon-value" label={draft.discountType === 'Percentage' ? o.valuePercent : o.valueAmount} value={draft.discountValue} onChange={(value) => patch({ discountValue: value })} rules={valueRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
         )}
-        <Field id="coupon-max" label={o.maxDiscount}>
-          <input id="coupon-max" type="number" min="0" step="0.01" inputMode="decimal" placeholder={o.unlimited} value={draft.maxDiscountAmount} onChange={(event) => patch({ maxDiscountAmount: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="coupon-min" label={o.minOrder}>
-          <input id="coupon-min" type="number" min="0" step="0.01" inputMode="decimal" placeholder={o.unlimited} value={draft.minOrderSubTotal} onChange={(event) => patch({ minOrderSubTotal: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="coupon-uses" label={o.maxUses}>
-          <input id="coupon-uses" type="number" min="1" step="1" inputMode="numeric" placeholder={o.unlimited} value={draft.maxTotalUses} onChange={(event) => patch({ maxTotalUses: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="coupon-uses-customer" label={o.maxUsesPerCustomer}>
-          <input id="coupon-uses-customer" type="number" min="1" step="1" inputMode="numeric" placeholder={o.unlimited} value={draft.maxUsesPerCustomer} onChange={(event) => patch({ maxUsesPerCustomer: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="coupon-starts" label={o.starts}>
-          <input id="coupon-starts" type="datetime-local" value={draft.startsAt} onChange={(event) => patch({ startsAt: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="coupon-ends" label={o.ends}>
-          <input id="coupon-ends" type="datetime-local" value={draft.endsAt} onChange={(event) => patch({ endsAt: event.target.value })} className={INPUT} />
-        </Field>
+        <ValidatedField id="coupon-max" label={o.maxDiscount} placeholder={o.unlimited} value={draft.maxDiscountAmount} onChange={(value) => patch({ maxDiscountAmount: value })} rules={maxRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
+        <ValidatedField id="coupon-min" label={o.minOrder} placeholder={o.unlimited} value={draft.minOrderSubTotal} onChange={(value) => patch({ minOrderSubTotal: value })} rules={minRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
+        <ValidatedField id="coupon-uses" label={o.maxUses} placeholder={o.unlimited} value={draft.maxTotalUses} onChange={(value) => patch({ maxTotalUses: value })} rules={usesRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+        <ValidatedField id="coupon-uses-customer" label={o.maxUsesPerCustomer} placeholder={o.unlimited} value={draft.maxUsesPerCustomer} onChange={(value) => patch({ maxUsesPerCustomer: value })} rules={perCustomerRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+        <ValidatedField id="coupon-starts" label={o.starts} value={draft.startsAt} onChange={(value) => patch({ startsAt: value })} rules={startsRules} showErrors={showErrors} inputClassName={INPUT} type="datetime-local" />
+        <ValidatedField id="coupon-ends" label={o.ends} value={draft.endsAt} onChange={(value) => patch({ endsAt: value })} rules={endsRules} showErrors={showErrors} inputClassName={INPUT} type="datetime-local" />
         <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
           <span className="text-sm font-bold text-stone-800">{o.firstOrderOnly}</span>
           <Switch checked={draft.firstOrderOnly} label={o.firstOrderOnly} onChange={() => patch({ firstOrderOnly: !draft.firstOrderOnly })} />

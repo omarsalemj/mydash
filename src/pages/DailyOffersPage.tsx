@@ -9,7 +9,8 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput, ValidatedField } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { dailyOffersCopy } from '../manage/dailyOffersText'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
@@ -255,10 +256,38 @@ function CreateModal({ t, lang, api, choices, onClose, onDone }: {
   const [rows, setRows] = useState<Row[]>([{ value: choices[0]?.value ?? '', overridePrice: '' }])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
   const patch = (next: Partial<typeof form>) => setForm((current) => ({ ...current, ...next }))
+  // The API's rules for a daily offer: both titles required, a daily window that
+  // starts and ends at different times, a campaign that ends after it starts, and
+  // a percentage strictly between 0 and 100.
+  const titleArRules = fieldRules({ label: d.titleAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const titleEnRules = fieldRules({ label: d.titleEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const descArRules = fieldRules({ label: d.descriptionAr, kind: 'arabicText' }, lang)
+  const descEnRules = fieldRules({ label: d.descriptionEn, kind: 'latinText' }, lang)
+  const fromRules = fieldRules({ label: d.dailyStart, required: true }, lang)
+  const toRules = fieldRules({ label: d.dailyEnd, required: true, differentFrom: form.dailyStartTime }, lang)
+  const startsRules = fieldRules({ label: d.starts, required: true }, lang)
+  const endsRules = fieldRules({ label: d.ends, required: true, after: form.startsAt }, lang)
+  const valueRules = fieldRules({ label: d.discountValue, kind: 'percent', required: true, greaterThan: 0, lessThan: 100 }, lang)
 
   const submit = async () => {
     if (saving) return
+    if (invalidFields(
+      [form.titleAr, titleArRules],
+      [form.titleEn, titleEnRules],
+      [form.descriptionAr, descArRules],
+      [form.descriptionEn, descEnRules],
+      [form.dailyStartTime, fromRules],
+      [form.dailyEndTime, toRules],
+      [form.startsAt, startsRules],
+      [form.endsAt, endsRules],
+      ...(form.discountType === 'Percentage' ? [[form.discountValue, valueRules] as [string, ReturnType<typeof fieldRules>]] : []),
+    )) {
+      setShowErrors(true)
+      setError(d.invalid)
+      return
+    }
     const input: CreateDailyOfferInput = {
       titleAr: form.titleAr.trim(),
       titleEn: form.titleEn.trim(),
@@ -305,39 +334,21 @@ function CreateModal({ t, lang, api, choices, onClose, onDone }: {
     >
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
-        <Field id="daily-title-ar" label={d.titleAr}>
-          <input id="daily-title-ar" type="text" maxLength={200} value={form.titleAr} onChange={(event) => patch({ titleAr: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="daily-title-en" label={d.titleEn}>
-          <input id="daily-title-en" type="text" maxLength={200} dir="ltr" value={form.titleEn} onChange={(event) => patch({ titleEn: event.target.value })} className={`${INPUT} text-start`} />
-        </Field>
-        <Field id="daily-desc-ar" label={d.descriptionAr}>
-          <input id="daily-desc-ar" type="text" value={form.descriptionAr} onChange={(event) => patch({ descriptionAr: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="daily-desc-en" label={d.descriptionEn}>
-          <input id="daily-desc-en" type="text" dir="ltr" value={form.descriptionEn} onChange={(event) => patch({ descriptionEn: event.target.value })} className={`${INPUT} text-start`} />
-        </Field>
-        <Field id="daily-from" label={d.dailyStart}>
-          <input id="daily-from" type="time" value={form.dailyStartTime} onChange={(event) => patch({ dailyStartTime: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="daily-to" label={d.dailyEnd}>
-          <input id="daily-to" type="time" value={form.dailyEndTime} onChange={(event) => patch({ dailyEndTime: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="daily-starts" label={d.starts}>
-          <input id="daily-starts" type="datetime-local" value={form.startsAt} onChange={(event) => patch({ startsAt: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="daily-ends" label={d.ends}>
-          <input id="daily-ends" type="datetime-local" value={form.endsAt} onChange={(event) => patch({ endsAt: event.target.value })} className={INPUT} />
-        </Field>
+        <ValidatedField id="daily-title-ar" label={d.titleAr} value={form.titleAr} onChange={(value) => patch({ titleAr: value })} rules={titleArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={200} />
+        <ValidatedField id="daily-title-en" label={d.titleEn} value={form.titleEn} onChange={(value) => patch({ titleEn: value })} rules={titleEnRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={200} />
+        <ValidatedField id="daily-desc-ar" label={d.descriptionAr} value={form.descriptionAr} onChange={(value) => patch({ descriptionAr: value })} rules={descArRules} showErrors={showErrors} inputClassName={INPUT} />
+        <ValidatedField id="daily-desc-en" label={d.descriptionEn} value={form.descriptionEn} onChange={(value) => patch({ descriptionEn: value })} rules={descEnRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" />
+        <ValidatedField id="daily-from" label={d.dailyStart} value={form.dailyStartTime} onChange={(value) => patch({ dailyStartTime: value })} rules={fromRules} showErrors={showErrors} inputClassName={INPUT} type="time" />
+        <ValidatedField id="daily-to" label={d.dailyEnd} value={form.dailyEndTime} onChange={(value) => patch({ dailyEndTime: value })} rules={toRules} showErrors={showErrors} inputClassName={INPUT} type="time" />
+        <ValidatedField id="daily-starts" label={d.starts} value={form.startsAt} onChange={(value) => patch({ startsAt: value })} rules={startsRules} showErrors={showErrors} inputClassName={INPUT} type="datetime-local" />
+        <ValidatedField id="daily-ends" label={d.ends} value={form.endsAt} onChange={(value) => patch({ endsAt: value })} rules={endsRules} showErrors={showErrors} inputClassName={INPUT} type="datetime-local" />
         <Field id="daily-type" label={d.discountType}>
           <select id="daily-type" value={form.discountType} onChange={(event) => patch({ discountType: event.target.value as DailyDiscountType })} className={INPUT}>
             {DAILY_DISCOUNT_TYPES.map((value) => <option key={value} value={value}>{d.discountTypes[value]}</option>)}
           </select>
         </Field>
         {form.discountType === 'Percentage' && (
-          <Field id="daily-value" label={d.discountValue} hint={d.percentHint}>
-            <input id="daily-value" type="number" min="1" max="99" step="0.5" inputMode="decimal" value={form.discountValue} onChange={(event) => patch({ discountValue: event.target.value })} className={INPUT} />
-          </Field>
+          <ValidatedField id="daily-value" label={d.discountValue} hint={d.percentHint} value={form.discountValue} onChange={(value) => patch({ discountValue: value })} rules={valueRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" max="99" step="0.5" inputMode="decimal" />
         )}
         <p className="text-xs font-bold text-stone-600 sm:col-span-2">{d.items}</p>
         <ItemRows rows={rows} setRows={setRows} choices={choices} lang={lang} showPrice labels={d} />

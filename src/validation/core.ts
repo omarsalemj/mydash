@@ -103,6 +103,14 @@ export function greaterThanError<T extends string>(min: number, message: T): Rul
   }
 }
 
+/** A value that must stay below a ceiling, not just at it (a daily percentage under 100). */
+export function lessThanError<T extends string>(max: number, message: T): Rule<T> {
+  return (value) => {
+    const parsed = numeric(value)
+    return parsed !== null && parsed >= max ? message : null
+  }
+}
+
 export function maxValueError<T extends string>(max: number, message: T): Rule<T> {
   return (value) => {
     const parsed = numeric(value)

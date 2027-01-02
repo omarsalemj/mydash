@@ -14,7 +14,8 @@ import { SectionTabs } from '../components/SectionTabs'
 import DailyOffersPage from './DailyOffersPage'
 import { dailyOffersCopy } from '../manage/dailyOffersText'
 import { EditIcon, MegaphoneIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_GOLD, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_GOLD, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput, ValidatedField } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
 
@@ -371,6 +372,16 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
+  // The API's limits: titles 1 to 200, descriptions at most 1000, an offer price
+  // strictly above zero, and a window that ends after it starts.
+  const titleArRules = fieldRules({ label: o.titleAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const titleEnRules = fieldRules({ label: o.titleEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const descArRules = fieldRules({ label: o.descriptionAr, kind: 'arabicText', maxLength: 1000 }, lang)
+  const descEnRules = fieldRules({ label: o.descriptionEn, kind: 'latinText', maxLength: 1000 }, lang)
+  const priceRules = fieldRules({ label: o.price, kind: 'number', required: true, greaterThan: 0 }, lang)
+  const startsRules = fieldRules({ label: o.starts, required: true }, lang)
+  const endsRules = fieldRules({ label: o.ends, required: true, after: draft.startsAt }, lang)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
   const patchRow = (index: number, next: Partial<Row>) =>
     patch({ rows: draft.rows.map((row, i) => (i === index ? { ...row, ...next } : row)) })
@@ -381,7 +392,16 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
     const price = Number(draft.offerPrice)
     const startsAtUtc = fromLocalInput(draft.startsAt)
     const endsAtUtc = fromLocalInput(draft.endsAt)
-    if (!draft.titleAr.trim() || !draft.titleEn.trim() || !draft.offerPrice || !Number.isFinite(price) || !startsAtUtc || !endsAtUtc) {
+    if (invalidFields(
+      [draft.titleAr, titleArRules],
+      [draft.titleEn, titleEnRules],
+      [draft.descriptionAr, descArRules],
+      [draft.descriptionEn, descEnRules],
+      [draft.offerPrice, priceRules],
+      [draft.startsAt, startsRules],
+      [draft.endsAt, endsRules],
+    ) || !Number.isFinite(price) || !startsAtUtc || !endsAtUtc) {
+      setShowErrors(true)
       setError(o.invalid)
       return
     }
@@ -507,27 +527,13 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
             {OFFER_KINDS.map((value) => <option key={value} value={value}>{o.kinds[value]}</option>)}
           </select>
         </Field>
-        <Field id="offer-price" label={o.price}>
-          <input id="offer-price" type="number" min="0" step="0.01" inputMode="decimal" value={draft.offerPrice} onChange={(event) => patch({ offerPrice: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="offer-title-ar" label={o.titleAr}>
-          <input id="offer-title-ar" type="text" maxLength={200} value={draft.titleAr} onChange={(event) => patch({ titleAr: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="offer-title-en" label={o.titleEn}>
-          <input id="offer-title-en" type="text" maxLength={200} dir="ltr" value={draft.titleEn} onChange={(event) => patch({ titleEn: event.target.value })} className={`${INPUT} text-start`} />
-        </Field>
-        <Field id="offer-desc-ar" label={o.descriptionAr}>
-          <input id="offer-desc-ar" type="text" value={draft.descriptionAr} onChange={(event) => patch({ descriptionAr: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="offer-desc-en" label={o.descriptionEn}>
-          <input id="offer-desc-en" type="text" dir="ltr" value={draft.descriptionEn} onChange={(event) => patch({ descriptionEn: event.target.value })} className={`${INPUT} text-start`} />
-        </Field>
-        <Field id="offer-starts" label={o.starts}>
-          <input id="offer-starts" type="datetime-local" value={draft.startsAt} onChange={(event) => patch({ startsAt: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id="offer-ends" label={o.ends}>
-          <input id="offer-ends" type="datetime-local" value={draft.endsAt} onChange={(event) => patch({ endsAt: event.target.value })} className={INPUT} />
-        </Field>
+        <ValidatedField id="offer-price" label={o.price} value={draft.offerPrice} onChange={(value) => patch({ offerPrice: value })} rules={priceRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
+        <ValidatedField id="offer-title-ar" label={o.titleAr} value={draft.titleAr} onChange={(value) => patch({ titleAr: value })} rules={titleArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={200} />
+        <ValidatedField id="offer-title-en" label={o.titleEn} value={draft.titleEn} onChange={(value) => patch({ titleEn: value })} rules={titleEnRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={200} />
+        <ValidatedField id="offer-desc-ar" label={o.descriptionAr} value={draft.descriptionAr} onChange={(value) => patch({ descriptionAr: value })} rules={descArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={1000} />
+        <ValidatedField id="offer-desc-en" label={o.descriptionEn} value={draft.descriptionEn} onChange={(value) => patch({ descriptionEn: value })} rules={descEnRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={1000} />
+        <ValidatedField id="offer-starts" label={o.starts} value={draft.startsAt} onChange={(value) => patch({ startsAt: value })} rules={startsRules} showErrors={showErrors} inputClassName={INPUT} type="datetime-local" />
+        <ValidatedField id="offer-ends" label={o.ends} value={draft.endsAt} onChange={(value) => patch({ endsAt: value })} rules={endsRules} showErrors={showErrors} inputClassName={INPUT} type="datetime-local" />
 
         <div className="sm:col-span-2">
           <p className="mb-1.5 text-xs font-bold text-stone-600">{o.items}</p>

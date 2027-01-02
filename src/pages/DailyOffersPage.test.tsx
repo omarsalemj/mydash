@@ -139,13 +139,14 @@ describe('daily offers screen', () => {
     expect(await within(dialog).findByText(d.invalid)).toBeInTheDocument()
   })
 
-  it('refuses an empty form and shows the validation message', async () => {
+  it('refuses an empty form before it reaches the API', async () => {
     const { api, user } = setup()
     const create = vi.spyOn(api, 'createDailyOffer')
     await user.click(await addButton())
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: manageCopy.en.save }))
     expect(await within(dialog).findByText(d.invalid)).toBeInTheDocument()
-    expect(create).toHaveBeenCalledTimes(1)
+    // The field rules now catch it first, so the server is never asked
+    expect(create).not.toHaveBeenCalled()
   })
 })

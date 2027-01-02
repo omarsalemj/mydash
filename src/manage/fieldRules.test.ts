@@ -37,6 +37,13 @@ describe('fieldRules', () => {
     expect(firstError('0', en)).toBe('It has to be more than 0.')
   })
 
+  it('refuses a daily percentage that reaches 100, the way the API does', () => {
+    const rules = fieldRules({ label: 'الخصم', kind: 'percent', required: true, greaterThan: 0, lessThan: 100 }, 'ar')
+    expect(firstError('0', rules)).toBe('لازم تكون أكبر من 0.')
+    expect(firstError('100', rules)).toBe('لازم تكون أقل من 100.')
+    expect(firstError('99.5', rules)).toBeNull()
+  })
+
   it('names the field in a required message', () => {
     const rules = fieldRules({ label: 'رقم الفرع', kind: 'phone', required: true }, 'ar')
     expect(firstError('', rules)).toBe('رقم الفرع مطلوب.')

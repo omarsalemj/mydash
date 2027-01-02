@@ -6,6 +6,7 @@ import {
   emailError,
   firstError,
   greaterThanError,
+  lessThanError,
   integerError,
   latinOnlyError,
   maxLengthError,
@@ -49,6 +50,8 @@ export type FieldSpec = {
   maxValue?: number
   /** A value that must be above this floor, not at it (an offer price over zero). */
   greaterThan?: number
+  /** A value that must stay below this ceiling, not at it. */
+  lessThan?: number
   /** End of a range: the start field's value, which this must come after. */
   after?: string
   /** A value that must differ from another field (a window that cannot start and end together). */
@@ -71,6 +74,7 @@ type Messages = {
   url: string
   minValue: (min: number) => string
   greaterThan: (min: number) => string
+  lessThan: (max: number) => string
   maxValue: (max: number) => string
   minLength: (min: number) => string
   maxLength: (max: number) => string
@@ -91,6 +95,7 @@ const AR: Messages = {
   url: 'رابط غير صحيح. لازم يبدأ بـ https://',
   minValue: (min) => `أقل قيمة مسموحة ${min}.`,
   greaterThan: (min) => `لازم تكون أكبر من ${min}.`,
+  lessThan: (max) => `لازم تكون أقل من ${max}.`,
   maxValue: (max) => `أكبر قيمة مسموحة ${max}.`,
   minLength: (min) => `على الأقل ${min} حروف.`,
   maxLength: (max) => `الحد الأقصى ${max} حرف. اختصر النص.`,
@@ -111,6 +116,7 @@ const EN: Messages = {
   url: 'That is not a link. It has to start with https://',
   minValue: (min) => `The lowest allowed value is ${min}.`,
   greaterThan: (min) => `It has to be more than ${min}.`,
+  lessThan: (max) => `It has to be less than ${max}.`,
   maxValue: (max) => `The highest allowed value is ${max}.`,
   minLength: (min) => `At least ${min} characters.`,
   maxLength: (max) => `At most ${max} characters. Shorten it.`,
@@ -161,6 +167,7 @@ export function fieldRules(spec: FieldSpec, lang: Lang): Rule[] {
   if (spec.maxLength) rules.push(maxLengthError(spec.maxLength, m.maxLength(spec.maxLength)))
   if (spec.minValue !== undefined) rules.push(minValueError(spec.minValue, m.minValue(spec.minValue)))
   if (spec.greaterThan !== undefined) rules.push(greaterThanError(spec.greaterThan, m.greaterThan(spec.greaterThan)))
+  if (spec.lessThan !== undefined) rules.push(lessThanError(spec.lessThan, m.lessThan(spec.lessThan)))
   if (spec.maxValue !== undefined) rules.push(maxValueError(spec.maxValue, m.maxValue(spec.maxValue)))
   if (spec.differentFrom !== undefined) rules.push(differentFromError(spec.differentFrom, m.different))
   if (spec.after !== undefined) rules.push(afterError(spec.after, m.after))
