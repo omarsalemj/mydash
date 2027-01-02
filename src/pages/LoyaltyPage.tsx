@@ -21,7 +21,8 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { CloseIcon, CoinsIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch, ValidatedField } from '../manage/kit'
+import { fieldRules } from '../manage/fieldRules'
 import { loyaltyCopy } from '../manage/loyaltyText'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
@@ -363,7 +364,30 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
   const [issues, setIssues] = useState<LoyaltyIssue[]>([])
   const [saving, setSaving] = useState(false)
   const [sim, setSim] = useState({ subTotal: '200', discount: '0', orders: '1', multiplier: '1' })
+  const [showErrors, setShowErrors] = useState(false)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
+  // The API's limits, field by field: a program name in each script of at most
+  // 200 characters, a point worth zero or more, at least one point to redeem, a
+  // redemption cap above zero and at most 100%, an expiry between 1 and 3650
+  // days, whole points everywhere points are counted, and a milestone of at
+  // least two orders.
+  const programArRules = fieldRules({ label: l.programNameAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const programEnRules = fieldRules({ label: l.programNameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const valueRules = fieldRules({ label: l.currencyValuePerPoint, kind: 'number', required: true, minValue: 0 }, lang)
+  const minRedeemRules = fieldRules({ label: l.minPointsToRedeem, kind: 'integer', required: true, minValue: 1 }, lang)
+  const maxDiscountRules = fieldRules({ label: l.maxDiscountPercent, kind: 'percent', required: true, greaterThan: 0, maxValue: 100 }, lang)
+  const expiryRules = fieldRules({ label: l.inactivityDays, kind: 'integer', minValue: 1, maxValue: 3650 }, lang)
+  const pointsPerBlockRules = fieldRules({ label: l.pointsPerBlock, kind: 'integer', required: true, minValue: 1 }, lang)
+  const blockAmountRules = fieldRules({ label: l.blockAmount, kind: 'number', required: true, minValue: 0 }, lang)
+  const pointsPerOrderRules = fieldRules({ label: l.pointsPerOrder, kind: 'integer', required: true, minValue: 0 }, lang)
+  const nthRules = fieldRules({ label: l.nthMilestone, kind: 'integer', minValue: 2 }, lang)
+  const nthBonusRules = fieldRules({ label: l.nthBonus, kind: 'integer', minValue: 0 }, lang)
+  const signupRules = fieldRules({ label: l.signupBonus, kind: 'integer', required: true, minValue: 0 }, lang)
+  const referralRules = fieldRules({ label: l.referralBonus, kind: 'integer', required: true, minValue: 0 }, lang)
+  const simSubtotalRules = fieldRules({ label: l.simSubtotal, kind: 'number', required: true, minValue: 0 }, lang)
+  const simDiscountRules = fieldRules({ label: l.simDiscount, kind: 'number', required: true, minValue: 0 }, lang)
+  const simOrdersRules = fieldRules({ label: l.simOrders, kind: 'integer', required: true, minValue: 1 }, lang)
+  const simMultiplierRules = fieldRules({ label: l.simMultiplier, kind: 'number', required: true, minValue: 1 }, lang)
 
   const patchRange = (index: number, next: Partial<PriceRangeDraft>) =>
     setDraft((current) => ({ ...current, priceRanges: current.priceRanges.map((row, i) => (i === index ? { ...row, ...next } : row)) }))
@@ -451,6 +475,7 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
     const found = validateLoyaltyConfig(input)
     setIssues(found)
     if (found.length > 0) {
+      setShowErrors(true)
       onFailure({ card, message: c.saveError })
       const first = found[0]
       const field = document.getElementById(FIRST_FIELD_OF_ISSUE[first])
@@ -508,12 +533,8 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
         <section className={card} aria-label={l.names}>
           <h2 className="mb-3 text-sm font-extrabold text-stone-800">{l.names}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="loy-name-ar" label={l.programNameAr}>
-              <input id="loy-name-ar" type="text" maxLength={200} value={draft.programNameAr} onChange={(e) => patch({ programNameAr: e.target.value })} className={INPUT} />
-            </Field>
-            <Field id="loy-name-en" label={l.programNameEn}>
-              <input id="loy-name-en" type="text" dir="ltr" maxLength={200} value={draft.programNameEn} onChange={(e) => patch({ programNameEn: e.target.value })} className={`${INPUT} text-start`} />
-            </Field>
+            <ValidatedField id="loy-name-ar" label={l.programNameAr} value={draft.programNameAr} onChange={(value) => patch({ programNameAr: value })} rules={programArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={200} />
+            <ValidatedField id="loy-name-en" label={l.programNameEn} value={draft.programNameEn} onChange={(value) => patch({ programNameEn: value })} rules={programEnRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={200} />
           </div>
           <CardFooter card="names" />
         </section>
@@ -521,18 +542,10 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
         <section className={card} aria-label={l.guardrails}>
           <h2 className="mb-3 text-sm font-extrabold text-stone-800">{l.guardrails}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="loy-value" label={l.currencyValuePerPoint} hint={l.currencyValueHint}>
-              <input id="loy-value" type="number" min="0" step="0.01" inputMode="decimal" value={draft.currencyValuePerPoint} onChange={(e) => patch({ currencyValuePerPoint: e.target.value })} className={INPUT} />
-            </Field>
-            <Field id="loy-min" label={l.minPointsToRedeem}>
-              <input id="loy-min" type="number" min="1" step="1" inputMode="numeric" value={draft.minPointsToRedeem} onChange={(e) => patch({ minPointsToRedeem: e.target.value })} className={INPUT} />
-            </Field>
-            <Field id="loy-max" label={l.maxDiscountPercent} hint={l.maxDiscountHint}>
-              <input id="loy-max" type="number" min="0" max="100" step="0.01" inputMode="decimal" value={draft.maxOrderDiscountPercentageFromPoints} onChange={(e) => patch({ maxOrderDiscountPercentageFromPoints: e.target.value })} className={INPUT} />
-            </Field>
-            <Field id="loy-expiry" label={l.inactivityDays}>
-              <input id="loy-expiry" type="number" min="1" max="3650" step="1" inputMode="numeric" placeholder={l.neverExpire} value={draft.inactivityExpiryDays} onChange={(e) => patch({ inactivityExpiryDays: e.target.value })} className={INPUT} />
-            </Field>
+            <ValidatedField id="loy-value" label={l.currencyValuePerPoint} hint={l.currencyValueHint} value={draft.currencyValuePerPoint} onChange={(value) => patch({ currencyValuePerPoint: value })} rules={valueRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
+            <ValidatedField id="loy-min" label={l.minPointsToRedeem} value={draft.minPointsToRedeem} onChange={(value) => patch({ minPointsToRedeem: value })} rules={minRedeemRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+            <ValidatedField id="loy-max" label={l.maxDiscountPercent} hint={l.maxDiscountHint} value={draft.maxOrderDiscountPercentageFromPoints} onChange={(value) => patch({ maxOrderDiscountPercentageFromPoints: value })} rules={maxDiscountRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" max="100" step="0.01" inputMode="decimal" />
+            <ValidatedField id="loy-expiry" label={l.inactivityDays} placeholder={l.neverExpire} value={draft.inactivityExpiryDays} onChange={(value) => patch({ inactivityExpiryDays: value })} rules={expiryRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" max="3650" step="1" inputMode="numeric" />
             <div className={`${row} sm:col-span-2`}>
               <span className="text-sm font-bold text-stone-800">{l.allowStacking}</span>
               <Switch checked={draft.allowStackingWithCoupons} label={l.allowStacking} onChange={() => patch({ allowStackingWithCoupons: !draft.allowStackingWithCoupons })} />
@@ -550,12 +563,8 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
             </div>
             {draft.enableSpendRatio && (
               <>
-                <Field id="loy-ppb" label={l.pointsPerBlock}>
-                  <input id="loy-ppb" type="number" min="1" step="1" inputMode="numeric" value={draft.pointsPerCurrencyBlock} onChange={(e) => patch({ pointsPerCurrencyBlock: e.target.value })} className={INPUT} />
-                </Field>
-                <Field id="loy-block" label={l.blockAmount}>
-                  <input id="loy-block" type="number" min="0" step="0.01" inputMode="decimal" value={draft.currencyBlockAmount} onChange={(e) => patch({ currencyBlockAmount: e.target.value })} className={INPUT} />
-                </Field>
+                <ValidatedField id="loy-ppb" label={l.pointsPerBlock} value={draft.pointsPerCurrencyBlock} onChange={(value) => patch({ pointsPerCurrencyBlock: value })} rules={pointsPerBlockRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+                <ValidatedField id="loy-block" label={l.blockAmount} value={draft.currencyBlockAmount} onChange={(value) => patch({ currencyBlockAmount: value })} rules={blockAmountRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
               </>
             )}
             <div className={`${row} sm:col-span-2`}>
@@ -564,24 +573,14 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
             </div>
             {draft.enableOrderCount && (
               <>
-                <Field id="loy-ppo" label={l.pointsPerOrder}>
-                  <input id="loy-ppo" type="number" min="0" step="1" inputMode="numeric" value={draft.pointsPerOrder} onChange={(e) => patch({ pointsPerOrder: e.target.value })} className={INPUT} />
-                </Field>
+                <ValidatedField id="loy-ppo" label={l.pointsPerOrder} value={draft.pointsPerOrder} onChange={(value) => patch({ pointsPerOrder: value })} rules={pointsPerOrderRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="1" inputMode="numeric" />
                 <div />
-                <Field id="loy-nth" label={l.nthMilestone}>
-                  <input id="loy-nth" type="number" min="2" step="1" inputMode="numeric" placeholder={l.noLimit} value={draft.everyNthOrderMilestone} onChange={(e) => patch({ everyNthOrderMilestone: e.target.value })} className={INPUT} />
-                </Field>
-                <Field id="loy-nth-bonus" label={l.nthBonus}>
-                  <input id="loy-nth-bonus" type="number" min="0" step="1" inputMode="numeric" disabled={draft.everyNthOrderMilestone.trim() === ''} value={draft.everyNthOrderMilestone.trim() === '' ? '0' : draft.everyNthOrderBonusPoints} onChange={(e) => patch({ everyNthOrderBonusPoints: e.target.value })} className={INPUT} />
-                </Field>
+                <ValidatedField id="loy-nth" label={l.nthMilestone} placeholder={l.noLimit} value={draft.everyNthOrderMilestone} onChange={(value) => patch({ everyNthOrderMilestone: value })} rules={nthRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="2" step="1" inputMode="numeric" />
+                <ValidatedField id="loy-nth-bonus" label={l.nthBonus} disabled={draft.everyNthOrderMilestone.trim() === ''} value={draft.everyNthOrderMilestone.trim() === '' ? '0' : draft.everyNthOrderBonusPoints} onChange={(value) => patch({ everyNthOrderBonusPoints: value })} rules={nthBonusRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="1" inputMode="numeric" />
               </>
             )}
-            <Field id="loy-signup" label={l.signupBonus}>
-              <input id="loy-signup" type="number" min="0" step="1" inputMode="numeric" value={draft.signupWelcomeBonusPoints} onChange={(e) => patch({ signupWelcomeBonusPoints: e.target.value })} className={INPUT} />
-            </Field>
-            <Field id="loy-referral" label={l.referralBonus}>
-              <input id="loy-referral" type="number" min="0" step="1" inputMode="numeric" value={draft.referralFirstOrderBonusPoints} onChange={(e) => patch({ referralFirstOrderBonusPoints: e.target.value })} className={INPUT} />
-            </Field>
+            <ValidatedField id="loy-signup" label={l.signupBonus} value={draft.signupWelcomeBonusPoints} onChange={(value) => patch({ signupWelcomeBonusPoints: value })} rules={signupRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="1" inputMode="numeric" />
+            <ValidatedField id="loy-referral" label={l.referralBonus} value={draft.referralFirstOrderBonusPoints} onChange={(value) => patch({ referralFirstOrderBonusPoints: value })} rules={referralRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="1" inputMode="numeric" />
           </div>
           {issueFor('spendRatio', 'orderCount').map((text) => <p key={text} className="mt-2 text-xs font-bold text-brand-700">{text}</p>)}
           <CardFooter card="earning" />
@@ -868,18 +867,10 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
       <aside aria-label={l.simulator} className={`${card} h-fit self-start lg:sticky lg:top-4`}>
         <h2 className="mb-3 text-sm font-extrabold text-stone-800">{l.simulator}</h2>
         <div className="grid gap-3">
-          <Field id="sim-sub" label={l.simSubtotal}>
-            <input id="sim-sub" type="number" min="0" step="0.01" inputMode="decimal" value={sim.subTotal} onChange={(e) => setSim({ ...sim, subTotal: e.target.value })} className={INPUT} />
-          </Field>
-          <Field id="sim-disc" label={l.simDiscount}>
-            <input id="sim-disc" type="number" min="0" step="0.01" inputMode="decimal" value={sim.discount} onChange={(e) => setSim({ ...sim, discount: e.target.value })} className={INPUT} />
-          </Field>
-          <Field id="sim-orders" label={l.simOrders}>
-            <input id="sim-orders" type="number" min="1" step="1" inputMode="numeric" value={sim.orders} onChange={(e) => setSim({ ...sim, orders: e.target.value })} className={INPUT} />
-          </Field>
-          <Field id="sim-mult" label={l.simMultiplier} hint={l.tiersHint}>
-            <input id="sim-mult" type="number" min="1" step="0.05" inputMode="decimal" value={sim.multiplier} onChange={(e) => setSim({ ...sim, multiplier: e.target.value })} className={INPUT} />
-          </Field>
+          <ValidatedField id="sim-sub" label={l.simSubtotal} value={sim.subTotal} onChange={(value) => setSim({ ...sim, subTotal: value })} rules={simSubtotalRules} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
+          <ValidatedField id="sim-disc" label={l.simDiscount} value={sim.discount} onChange={(value) => setSim({ ...sim, discount: value })} rules={simDiscountRules} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
+          <ValidatedField id="sim-orders" label={l.simOrders} value={sim.orders} onChange={(value) => setSim({ ...sim, orders: value })} rules={simOrdersRules} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+          <ValidatedField id="sim-mult" label={l.simMultiplier} hint={l.tiersHint} value={sim.multiplier} onChange={(value) => setSim({ ...sim, multiplier: value })} rules={simMultiplierRules} inputClassName={INPUT} type="number" min="1" step="0.05" inputMode="decimal" />
         </div>
         <dl className="mt-4 grid gap-2 rounded-xl bg-cream-50 p-3 text-sm">
           <div className="flex justify-between gap-2"><dt className="text-stone-500">{l.simNet}</dt><dd className="font-bold tabular-nums">{result.netFoodSubTotal}</dd></div>
