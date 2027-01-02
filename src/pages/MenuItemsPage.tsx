@@ -10,7 +10,7 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch, ValidatedField, ValidatedTextArea } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch, ValidatedField, ValidatedInlineField, ValidatedTextArea } from '../manage/kit'
 import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { formatOrderTotal } from '../orders'
@@ -426,9 +426,9 @@ export function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose,
           <div className="grid gap-2">
             {addOns.map((addOn, index) => (
               <div key={addOn.id ?? `new-${index}`} className="grid gap-2 rounded-xl border border-line p-2 sm:grid-cols-[1fr_1fr_6rem_auto_auto] sm:items-center">
-                <input aria-label={`${m.addOnNameAr} ${index + 1}`} value={addOn.nameAr} onChange={(event) => patchAddOn(index, { nameAr: event.target.value })} className={INPUT} placeholder={m.addOnNameAr} />
-                <input aria-label={`${m.addOnNameEn} ${index + 1}`} dir="ltr" value={addOn.nameEn} onChange={(event) => patchAddOn(index, { nameEn: event.target.value })} className={INPUT} placeholder={m.addOnNameEn} />
-                <input aria-label={`${m.addOnPrice} ${index + 1}`} type="number" min={0} step="0.01" dir="ltr" value={addOn.price} onChange={(event) => patchAddOn(index, { price: event.target.value })} className={INPUT} />
+                <ValidatedInlineField id={`addon-name-ar-${index}`} label={`${m.addOnNameAr} ${index + 1}`} value={addOn.nameAr} onChange={(value) => patchAddOn(index, { nameAr: value })} rules={fieldRules({ label: m.addOnNameAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)} showErrors={showErrors} inputClassName={INPUT} placeholder={m.addOnNameAr} />
+                <ValidatedInlineField id={`addon-name-en-${index}`} label={`${m.addOnNameEn} ${index + 1}`} value={addOn.nameEn} onChange={(value) => patchAddOn(index, { nameEn: value })} rules={fieldRules({ label: m.addOnNameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)} showErrors={showErrors} inputClassName={INPUT} dir="ltr" placeholder={m.addOnNameEn} />
+                <ValidatedInlineField id={`addon-price-${index}`} label={`${m.addOnPrice} ${index + 1}`} value={addOn.price} onChange={(value) => patchAddOn(index, { price: value })} rules={fieldRules({ label: m.addOnPrice, kind: 'number', required: true, minValue: 0 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min={0} step="0.01" dir="ltr" />
                 <label className="flex items-center gap-1 text-xs font-bold text-stone-600">
                   <input type="checkbox" checked={addOn.isActive} onChange={(event) => patchAddOn(index, { isActive: event.target.checked })} />
                   {m.addOnActive}
@@ -454,9 +454,9 @@ export function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose,
             <div className="grid gap-2">
               {sizes.map((size, index) => (
                 <div key={index} className="grid gap-2 rounded-xl border border-line p-2 sm:grid-cols-[1fr_1fr_6rem_auto] sm:items-center">
-                  <input aria-label={m.sizeNameAr} value={size.nameAr} onChange={(event) => patchSize(index, { nameAr: event.target.value })} className={INPUT} placeholder={m.sizeNameAr} />
-                  <input aria-label={m.sizeNameEn} dir="ltr" value={size.nameEn} onChange={(event) => patchSize(index, { nameEn: event.target.value })} className={INPUT} placeholder={m.sizeNameEn} />
-                  <input aria-label={`${m.price} ${index + 1}`} type="number" min={0} step="0.01" dir="ltr" value={size.price} onChange={(event) => patchSize(index, { price: event.target.value })} className={INPUT} />
+                  <ValidatedInlineField id={`size-name-ar-${index}`} label={m.sizeNameAr} value={size.nameAr} onChange={(value) => patchSize(index, { nameAr: value })} rules={fieldRules({ label: m.sizeNameAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)} showErrors={showErrors} inputClassName={INPUT} placeholder={m.sizeNameAr} />
+                  <ValidatedInlineField id={`size-name-en-${index}`} label={m.sizeNameEn} value={size.nameEn} onChange={(value) => patchSize(index, { nameEn: value })} rules={fieldRules({ label: m.sizeNameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)} showErrors={showErrors} inputClassName={INPUT} dir="ltr" placeholder={m.sizeNameEn} />
+                  <ValidatedInlineField id={`size-price-${index}`} label={`${m.price} ${index + 1}`} value={size.price} onChange={(value) => patchSize(index, { price: value })} rules={fieldRules({ label: m.price, kind: 'number', required: true, minValue: 0 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min={0} step="0.01" dir="ltr" />
                   <label className="flex items-center gap-1 text-xs font-bold text-stone-600">
                     <input type="radio" name="size-default" checked={size.isDefault} onChange={() => patchSize(index, { isDefault: true })} />
                     {m.sizeDefault}

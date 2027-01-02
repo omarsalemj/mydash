@@ -14,7 +14,7 @@ import { SectionTabs } from '../components/SectionTabs'
 import DailyOffersPage from './DailyOffersPage'
 import { dailyOffersCopy } from '../manage/dailyOffersText'
 import { EditIcon, MegaphoneIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_GOLD, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput, ValidatedField } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_GOLD, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput, ValidatedField, ValidatedInlineField } from '../manage/kit'
 import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
@@ -49,7 +49,7 @@ export function offerItemId(id: string): string {
   return `00000000-0000-7000-8000-${hex.padStart(12, '0').slice(-12)}`
 }
 
-type Row = { menuItemId: string; itemSizeId?: string | null; quantity: number }
+type Row = { menuItemId: string; itemSizeId?: string | null; quantity: string }
 type Draft = {
   kind: OfferKind
   titleAr: string
@@ -97,7 +97,7 @@ function emptyDraft(first: { id: string; sizeId: string | null }): Draft {
     endsAt: toLocalInput(end.toISOString()),
     isActive: true,
     notifyCustomers: false,
-    rows: [{ menuItemId: first.id, itemSizeId: first.sizeId, quantity: 1 }],
+    rows: [{ menuItemId: first.id, itemSizeId: first.sizeId, quantity: '1' }],
     file: null,
   }
 }
@@ -114,7 +114,7 @@ function draftFromOffer(offer: PromotionalOffer): Draft {
     endsAt: toLocalInput(offer.endsAtUtc),
     isActive: offer.isActive,
     notifyCustomers: false,
-    rows: offer.items.map((item) => ({ menuItemId: item.menuItemId, itemSizeId: item.itemSizeId, quantity: item.quantity })),
+    rows: offer.items.map((item) => ({ menuItemId: item.menuItemId, itemSizeId: item.itemSizeId, quantity: String(item.quantity) })),
     file: null,
   }
 }
@@ -555,7 +555,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
                 </select>
                 </div>
                 <div className="w-24 shrink-0">
-                  <input aria-label={o.quantity} type="number" min="1" step="1" value={row.quantity} onChange={(event) => patchRow(index, { quantity: Number(event.target.value) })} className={INPUT} />
+                  <ValidatedInlineField id={`offer-quantity-${index}`} label={o.quantity} value={row.quantity} onChange={(value) => patchRow(index, { quantity: value })} rules={fieldRules({ label: o.quantity, kind: 'integer', required: true, minValue: 1 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" />
                 </div>
                 {draft.rows.length > 1 && (
                   <button type="button" aria-label={c.delete} onClick={() => patch({ rows: draft.rows.filter((_, i) => i !== index) })} className={`${btnDanger(false)} px-3`}>×</button>
@@ -564,7 +564,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
             ))}
           </ul>
           {draft.kind === 'Combo' && (
-            <button type="button" onClick={() => patch({ rows: [...draft.rows, { menuItemId: choices[0]?.item.id ?? '', itemSizeId: choices[0]?.sizeId ?? null, quantity: 1 }] })} className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dashed border-brand-300 px-3 text-xs font-bold text-brand-600 transition-colors hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
+            <button type="button" onClick={() => patch({ rows: [...draft.rows, { menuItemId: choices[0]?.item.id ?? '', itemSizeId: choices[0]?.sizeId ?? null, quantity: '1' }] })} className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dashed border-brand-300 px-3 text-xs font-bold text-brand-600 transition-colors hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
               <PlusIcon className="h-3.5 w-3.5" />
               {o.addItem}
             </button>

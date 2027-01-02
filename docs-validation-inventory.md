@@ -9,35 +9,33 @@ and a save guard built from the same rules. **pending** = still the old markup.
 
 ## Where the branch stands
 
-Done: CategoriesPage (2), AddOnsPage (3), PaymentsPage (5 per method),
-StaffPage (3), MenuItemsPage (5 main fields; the size and add-on row inputs
-still pending), RolesPage (2). That is 5 screens fully converted.
+Every screen with data-entry inputs is now on the shared pattern:
 
-Still pending, in the order the work should continue: OffersPage,
-DailyOffersPage, CouponsPage, BranchesPage, SettingsPage, LoyaltyPage,
-then the dialogs, the orders-history filters and the branch selector.
+- CategoriesPage: name ar/en
+- AddOnsPage: name ar/en, price
+- PaymentsPage: method name ar/en, account handle, instructions ar/en (all three methods)
+- StaffPage: full name, invitation email, phone
+- MenuItemsPage: name ar/en, description ar/en, base price, and every size and add-on row (name ar/en, price)
+- RolesPage: name, description
+- OffersPage: title ar/en, description ar/en, price, start/end, and the quantity of every item row
+- DailyOffersPage: title ar/en, description ar/en, daily start/end, campaign start/end, percentage, and every override price
+- CouponsPage: code, title ar/en, discount, max discount, minimum order, both use caps, start/end
+- BranchesPage: name ar/en, address, phone, latitude, longitude, sort order, and the delivery card's base fee, per-km fee and radius
+- SettingsPage: restaurant name, phone, address, weekday and Friday opening hours
+- LoyaltyPage: program name ar/en, point value, minimum redemption, max discount, expiry, points per block, block amount, points per order, nth-order milestone and bonus, signup and referral bonuses, every price range, every tier (code, names, minimum, multiplier), streak window and grace, every milestone (orders, badge ar/en, multiplier, bonus), the simulator's four inputs, and the whole rewards form (cost, title ar/en, description ar/en, voucher discount, cap, minimum order, validity, per-customer, sort order)
+- Dialogs: the settings dialog's restaurant name, phone and address
 
-`greaterThan` is in the shared spec for the prices the API insists are above
-zero (offer price, daily override price, coupon value); `greaterThan(0)` reads
-"must be more than 0" in both languages.
+Deliberately not on the shared shell, with the reason:
 
-## Covered in this branch
+- Search and filter boxes (orders-history toolbar, role permission search, branch picker search, order-picker search): they narrow a list, they do not hold data that can be wrong.
+- Selects with a fixed option list, checkboxes, radios, switches and file pickers: nothing to type.
+- Branch working hours (a wheel picker that already flips "closes next day" itself) and the branch-hours rows in settings: the API's only rule is close after open, and the control cannot produce anything else.
+- Settings delivery fee: held as a number in page state, so the string shell would rewrite a trailing dot as the user types; it keeps `min=0` and the server's refusal, and the same fee is on the shared shell in the branches card.
+- Settings minimum order and prep time, InstaPay handle and wallet list: disabled inputs, so there is nothing to validate.
+- The password fields in Settings and the login / set-password / invitation screens: they already validate live through `changePassword` / the portable `validation/Field`, with their own strength and mismatch messages.
+- ReasonDialog: already has its own live validation, red border, `aria-invalid` and message tied to the field.
 
-| File | Field (id) | Holds | Rule |
-| --- | --- | --- | --- |
-| pages/CategoriesPage | cat-name-ar | category name, Arabic | arabicText, required, max 200 (API 200) |
-| pages/CategoriesPage | cat-name-en | category name, English | latinText, required, max 200 |
-| pages/AddOnsPage | addon-name-ar | add-on name, Arabic | arabicText, required, max 200 |
-| pages/AddOnsPage | addon-name-en | add-on name, English | latinText, required, max 200 |
-| pages/AddOnsPage | addon-price | add-on price | number, required, min 0 |
-| pages/PaymentsPage | {method}-name-ar | payment method name, Arabic | arabicText, required, max 200 |
-| pages/PaymentsPage | {method}-name-en | payment method name, English | latinText, required, max 200 |
-| pages/PaymentsPage | {method}-account | InstaPay / wallet handle | text, max 100 |
-| pages/PaymentsPage | {method}-ins-ar | checkout instructions, Arabic | arabicText, max 500 |
-| pages/PaymentsPage | {method}-ins-en | checkout instructions, English | latinText, max 500 |
-| pages/StaffPage | staff-name | staff full name | text, required, 2-200 (API 2..200) |
-| pages/StaffPage | staff-email | invitation email | email, required, max 256 (API 256) |
-| pages/StaffPage | staff-phone | staff phone | phone, optional (API: 7-20 chars) |
+`greaterThan` and `lessThan` are in the shared spec for the values the API wants strictly above or below a number (an offer price over zero, a daily percentage under 100).
 
 ## Pending, with the rule each field gets
 

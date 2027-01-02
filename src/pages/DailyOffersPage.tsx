@@ -9,7 +9,7 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput, ValidatedField } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput, ValidatedField, ValidatedInlineField } from '../manage/kit'
 import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { dailyOffersCopy } from '../manage/dailyOffersText'
 import { manageCopy } from '../manage/text'
@@ -73,7 +73,7 @@ function ItemRows({ rows, setRows, choices, lang, showPrice, labels }: {
             {choices.map((choice) => <option key={choice.value} value={choice.value}>{lang === 'ar' ? choice.label.ar : choice.label.en}</option>)}
           </select>
           {showPrice && (
-            <input aria-label={labels.overridePrice} placeholder={labels.overridePrice} type="number" min="0" step="0.01" inputMode="decimal" value={row.overridePrice} onChange={(event) => patch(index, { overridePrice: event.target.value })} className={`${INPUT} w-32`} />
+            <ValidatedInlineField id={`override-price-${index}`} label={labels.overridePrice} placeholder={labels.overridePrice} value={row.overridePrice} onChange={(value) => patch(index, { overridePrice: value })} rules={fieldRules({ label: labels.overridePrice, kind: 'number', greaterThan: 0 }, lang)} inputClassName={`${INPUT} w-32`} type="number" min="0" step="0.01" inputMode="decimal" />
           )}
           <button type="button" disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, i) => i !== index))} className={`${btnDanger(false)} min-h-10 px-3 text-xs`}>{labels.removeItem}</button>
         </div>

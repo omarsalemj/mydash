@@ -91,12 +91,11 @@ export function ValidatedField({
   hint,
   inputClassName = INPUT,
   disabled,
+  leading,
   ...input
-}: FieldShell & { onChange: (value: string) => void; inputClassName?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange' | 'className'>) {
+}: FieldShell & { onChange: (value: string) => void; inputClassName?: string; leading?: ReactNode } & Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange' | 'className'>) {
   const { error, onBlur, errorId, hintId, describedBy } = useFieldError(id, value, rules, showErrors, Boolean(disabled))
-  return (
-    <div className="min-w-0">
-      <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-ink-700">{label}</label>
+  const inputEl = (
       <input
         {...input}
         id={id}
@@ -108,8 +107,49 @@ export function ValidatedField({
         aria-describedby={describedBy}
         className={`${inputClassName} ${INVALID_FIELD}`}
       />
+  )
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-ink-700">{label}</label>
+      {leading ? <div className="relative">{leading}{inputEl}</div> : inputEl}
       <p id={errorId} aria-live="polite" className={error ? ERROR_TEXT : 'sr-only'}>{error ?? ''}</p>
       {!error && hint && <p id={hintId} className="mt-1 text-[11px] text-ink-500">{hint}</p>}
+    </div>
+  )
+}
+
+/**
+ * A field in a row: the same red border and the same message, but the name comes
+ * from aria-label instead of a visible label, so a builder row of name/price
+ * inputs keeps its layout.
+ */
+export function ValidatedInlineField({
+  id,
+  label,
+  value,
+  onChange,
+  rules = [],
+  showErrors = false,
+  inputClassName = INPUT,
+  disabled,
+  ...input
+}: { id: string; label: string; value: string; onChange: (value: string) => void; rules?: Rule[]; showErrors?: boolean; inputClassName?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange' | 'className'>) {
+  const { error, onBlur, errorId, describedBy } = useFieldError(id, value, rules, showErrors, Boolean(disabled))
+  return (
+    <div className="min-w-0">
+      <input
+        {...input}
+        id={id}
+        aria-label={label}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={`${inputClassName} ${INVALID_FIELD}`}
+      />
+      <p id={errorId} aria-live="polite" className={error ? ERROR_TEXT : 'sr-only'}>{error ?? ''}</p>
     </div>
   )
 }

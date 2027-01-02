@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { Lang, T } from '../i18n'
 import type { LiveOrderStatus, OrderRow, Profile, StatKey } from '../types'
 import { filterOrders, parseItems } from '../orders'
+import { ValidatedField } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { Modal } from './Modal'
 import { StatusBadge } from './StatusBadge'
 import {
@@ -481,6 +483,10 @@ export function SettingsDialog({
   const [name, setName] = useState(profile.name ?? t.brandName)
   const [phone, setPhone] = useState(profile.phone ?? '+20 100 000 0000')
   const [address, setAddress] = useState(profile.address ?? '')
+  const [showErrors, setShowErrors] = useState(false)
+  const nameRules = fieldRules({ label: t.settings.restaurantName, kind: 'text', required: true, maxLength: 60 }, lang)
+  const phoneRules = fieldRules({ label: t.settings.phone, kind: 'phone', maxLength: 24 }, lang)
+  const addressRules = fieldRules({ label: t.settings.address, kind: 'text', maxLength: 120 }, lang)
 
   return (
     <Modal
@@ -506,65 +512,55 @@ export function SettingsDialog({
         id="settings-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!name.trim()) return
+          if (invalidFields([name, nameRules], [phone, phoneRules], [address, addressRules])) {
+            setShowErrors(true)
+            return
+          }
           onSave({ name: name.trim(), phone: phone.trim(), address: address.trim() })
         }}
         className="flex flex-col gap-4"
       >
-        <div>
-          <label htmlFor="settings-name" className="mb-1.5 block text-xs font-bold text-stone-500">
-            {t.settings.restaurantName}
-          </label>
-          <div className="relative">
-            <UtensilsIcon className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <input
-              id="settings-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t.settings.namePlaceholder}
-              maxLength={60}
-              required
-              className={`${inputClass} ps-10`}
-            />
-          </div>
-        </div>
+        <ValidatedField
+          id="settings-name"
+          label={t.settings.restaurantName}
+          value={name}
+          onChange={setName}
+          rules={nameRules}
+          showErrors={showErrors}
+          placeholder={t.settings.namePlaceholder}
+          maxLength={60}
+          inputClassName={`${inputClass} ps-10`}
+          leading={<UtensilsIcon className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />}
+        />
 
-        <div>
-          <label htmlFor="settings-phone" className="mb-1.5 block text-xs font-bold text-stone-500">
-            {t.settings.phone}
-          </label>
-          <div className="relative">
-            <PhoneIcon className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <input
-              id="settings-phone"
-              type="tel"
-              inputMode="tel"
-              dir="ltr"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              placeholder={t.settings.phonePlaceholder}
-              maxLength={24}
-              className={`${inputClass} ps-10 text-start`}
-            />
-          </div>
-        </div>
+        <ValidatedField
+          id="settings-phone"
+          label={t.settings.phone}
+          value={phone}
+          onChange={setPhone}
+          rules={phoneRules}
+          showErrors={showErrors}
+          type="tel"
+          inputMode="tel"
+          dir="ltr"
+          placeholder={t.settings.phonePlaceholder}
+          maxLength={24}
+          inputClassName={`${inputClass} ps-10 text-start`}
+          leading={<PhoneIcon className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />}
+        />
 
-        <div>
-          <label htmlFor="settings-address" className="mb-1.5 block text-xs font-bold text-stone-500">
-            {t.settings.address}
-          </label>
-          <div className="relative">
-            <MapPinIcon className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <input
-              id="settings-address"
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              placeholder={t.settings.addressPlaceholder}
-              maxLength={120}
-              className={`${inputClass} ps-10`}
-            />
-          </div>
-        </div>
+        <ValidatedField
+          id="settings-address"
+          label={t.settings.address}
+          value={address}
+          onChange={setAddress}
+          rules={addressRules}
+          showErrors={showErrors}
+          placeholder={t.settings.addressPlaceholder}
+          maxLength={120}
+          inputClassName={`${inputClass} ps-10`}
+          leading={<MapPinIcon className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />}
+        />
 
         <div>
           <label htmlFor="settings-lang" className="mb-1.5 block text-xs font-bold text-stone-500">
