@@ -10,7 +10,8 @@ import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { TimeWheelPicker } from '../components/TimeWheelPicker'
 import { ClockIcon, EditIcon, MapPinIcon, PhoneIcon, PlusIcon, SpinnerIcon, StoreIcon, TruckIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnWarning, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnWarning, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch, ValidatedField } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { buildOpenBranchNowPatch, format12HourTime, isBranchOpenNow, localClock, resolveBranchTimeZone, toMinutes } from '../notifications/branchHours'
 import { describeLoadError } from '../loadError'
@@ -329,7 +330,17 @@ function DeliveryCard({ lang, api, settings, canManage, onSaved, onError }: {
   const [perKm, setPerKm] = useState(String(settings.deliveryFeePerKm))
   const [radius, setRadius] = useState(settings.maxDeliveryRadiusKm == null ? '' : String(settings.maxDeliveryRadiusKm))
   const [saving, setSaving] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
+  // The API's limits: both fees zero or more, and a radius above zero up to
+  // 9999.99 km when one is set.
+  const baseRules = fieldRules({ label: b.baseFee, kind: 'number', required: true, minValue: 0 }, lang)
+  const perKmRules = fieldRules({ label: b.feePerKm, kind: 'number', required: true, minValue: 0 }, lang)
+  const radiusRules = fieldRules({ label: b.maxRadius, kind: 'number', greaterThan: 0, maxValue: 9999.99 }, lang)
   const save = async () => {
+    if (invalidFields([base, baseRules], [perKm, perKmRules], [radius, radiusRules])) {
+      setShowErrors(true)
+      return
+    }
     setSaving(true)
     try {
       onSaved(await api.updateDeliverySettings({
@@ -355,15 +366,9 @@ function DeliveryCard({ lang, api, settings, canManage, onSaved, onError }: {
           </div>
         </div>
         <form className="grid gap-4 [&_label]:!text-sm [&_p]:!text-xs" onSubmit={(event) => { event.preventDefault(); void save() }}>
-          <Field id="delivery-base" label={b.baseFee}>
-            <input id="delivery-base" type="number" min="0" step="0.01" dir="ltr" value={base} disabled={!canManage} onChange={(event) => setBase(event.target.value)} className={`${BRANCH_INPUT} text-start tabular-nums`} />
-          </Field>
-          <Field id="delivery-km" label={b.feePerKm}>
-            <input id="delivery-km" type="number" min="0" step="0.01" dir="ltr" value={perKm} disabled={!canManage} onChange={(event) => setPerKm(event.target.value)} className={`${BRANCH_INPUT} text-start tabular-nums`} />
-          </Field>
-          <Field id="delivery-radius" label={b.maxRadius} hint={b.maxRadiusHint}>
-            <input id="delivery-radius" type="number" min="0" step="0.1" dir="ltr" value={radius} disabled={!canManage} onChange={(event) => setRadius(event.target.value)} className={`${BRANCH_INPUT} text-start tabular-nums`} />
-          </Field>
+          <ValidatedField id="delivery-base" label={b.baseFee} value={base} onChange={setBase} rules={baseRules} showErrors={showErrors} disabled={!canManage} inputClassName={`${BRANCH_INPUT} text-start tabular-nums`} type="number" min="0" step="0.01" dir="ltr" />
+          <ValidatedField id="delivery-km" label={b.feePerKm} value={perKm} onChange={setPerKm} rules={perKmRules} showErrors={showErrors} disabled={!canManage} inputClassName={`${BRANCH_INPUT} text-start tabular-nums`} type="number" min="0" step="0.01" dir="ltr" />
+          <ValidatedField id="delivery-radius" label={b.maxRadius} hint={b.maxRadiusHint} value={radius} onChange={setRadius} rules={radiusRules} showErrors={showErrors} disabled={!canManage} inputClassName={`${BRANCH_INPUT} text-start tabular-nums`} type="number" min="0" step="0.1" dir="ltr" />
           {canManage && (
             <button type="submit" disabled={saving} className={`${BTN_PRIMARY} min-h-11 text-sm`}>
               {saving && <SpinnerIcon className="h-4 w-4" />}
@@ -399,6 +404,18 @@ function BranchForm({ t, lang, api, branch, timeZoneId, onClose, onDone }: {
   const [statusManuallyChanged, setStatusManuallyChanged] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
+  // The API's limits: names 1 to 200 characters in their own script, an address
+  // that is not empty, coordinates inside the real range, and a sort order of
+  // zero or more. The phone is optional. Opening hours cannot be wrong here:
+  // the hour editor flips "closes next day" itself, which is the API's own rule.
+  const nameArRules = fieldRules({ label: b.nameAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const nameEnRules = fieldRules({ label: b.nameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const addressRules = fieldRules({ label: b.address, kind: 'text', required: true }, lang)
+  const phoneRules = fieldRules({ label: b.phone, kind: 'phone' }, lang)
+  const latRules = fieldRules({ label: b.latitude, kind: 'number', minValue: -90, maxValue: 90 }, lang)
+  const lonRules = fieldRules({ label: b.longitude, kind: 'number', minValue: -180, maxValue: 180 }, lang)
+  const sortRules = fieldRules({ label: b.sortOrder, kind: 'integer', required: true, minValue: 0 }, lang)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
   const patchHour = (index: number, next: Partial<BranchWorkingHour>) => {
     const updatedHours = draft.workingHours.map((hour, i) => {
@@ -438,7 +455,16 @@ function BranchForm({ t, lang, api, branch, timeZoneId, onClose, onDone }: {
 
   const submit = async () => {
     setError(null)
-    if (!draft.nameAr.trim() || !draft.nameEn.trim() || !draft.address.trim()) {
+    if (invalidFields(
+      [draft.nameAr, nameArRules],
+      [draft.nameEn, nameEnRules],
+      [draft.address, addressRules],
+      [draft.phone, phoneRules],
+      [draft.latitude, latRules],
+      [draft.longitude, lonRules],
+      [draft.sortOrder, sortRules],
+    )) {
+      setShowErrors(true)
       setError(b.invalid)
       return
     }
@@ -485,20 +511,12 @@ function BranchForm({ t, lang, api, branch, timeZoneId, onClose, onDone }: {
     >
       <form className="grid gap-4 text-[15px] sm:grid-cols-2 [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
-        <Field id="branch-name-ar" label={b.nameAr}>
-          <input id="branch-name-ar" type="text" maxLength={200} value={draft.nameAr} onChange={(event) => patch({ nameAr: event.target.value })} className={BRANCH_INPUT} />
-        </Field>
-        <Field id="branch-name-en" label={b.nameEn}>
-          <input id="branch-name-en" type="text" maxLength={200} dir="ltr" value={draft.nameEn} onChange={(event) => patch({ nameEn: event.target.value })} className={`${BRANCH_INPUT} text-start`} />
-        </Field>
+        <ValidatedField id="branch-name-ar" label={b.nameAr} value={draft.nameAr} onChange={(value) => patch({ nameAr: value })} rules={nameArRules} showErrors={showErrors} inputClassName={BRANCH_INPUT} maxLength={200} />
+        <ValidatedField id="branch-name-en" label={b.nameEn} value={draft.nameEn} onChange={(value) => patch({ nameEn: value })} rules={nameEnRules} showErrors={showErrors} inputClassName={`${BRANCH_INPUT} text-start`} dir="ltr" maxLength={200} />
         <div className="sm:col-span-2">
-          <Field id="branch-address" label={b.address}>
-            <input id="branch-address" type="text" dir="auto" value={draft.address} onChange={(event) => patch({ address: event.target.value })} className={BRANCH_INPUT} />
-          </Field>
+          <ValidatedField id="branch-address" label={b.address} value={draft.address} onChange={(value) => patch({ address: value })} rules={addressRules} showErrors={showErrors} inputClassName={BRANCH_INPUT} dir="auto" />
         </div>
-        <Field id="branch-phone" label={b.phone}>
-          <input id="branch-phone" type="tel" dir="ltr" value={draft.phone} onChange={(event) => patch({ phone: event.target.value })} className={`${BRANCH_INPUT} text-start`} />
-        </Field>
+        <ValidatedField id="branch-phone" label={b.phone} value={draft.phone} onChange={(value) => patch({ phone: value })} rules={phoneRules} showErrors={showErrors} inputClassName={`${BRANCH_INPUT} text-start`} type="tel" dir="ltr" />
         <Field id="branch-status" label={b.status} hint={draft.status === 'TemporarilyClosed' ? b.temporarilyClosedHint : undefined}>
           <select
             id="branch-status"
@@ -512,15 +530,9 @@ function BranchForm({ t, lang, api, branch, timeZoneId, onClose, onDone }: {
             {BRANCH_STATUSES.map((value) => <option key={value} value={value}>{b.statuses[value]}</option>)}
           </select>
         </Field>
-        <Field id="branch-lat" label={b.latitude}>
-          <input id="branch-lat" type="number" step="any" dir="ltr" value={draft.latitude} onChange={(event) => patch({ latitude: event.target.value })} className={BRANCH_INPUT} />
-        </Field>
-        <Field id="branch-lon" label={b.longitude}>
-          <input id="branch-lon" type="number" step="any" dir="ltr" value={draft.longitude} onChange={(event) => patch({ longitude: event.target.value })} className={BRANCH_INPUT} />
-        </Field>
-        <Field id="branch-sort" label={b.sortOrder}>
-          <input id="branch-sort" type="number" min="0" step="1" value={draft.sortOrder} onChange={(event) => patch({ sortOrder: event.target.value })} className={BRANCH_INPUT} />
-        </Field>
+        <ValidatedField id="branch-lat" label={b.latitude} value={draft.latitude} onChange={(value) => patch({ latitude: value })} rules={latRules} showErrors={showErrors} inputClassName={BRANCH_INPUT} type="number" step="any" dir="ltr" />
+        <ValidatedField id="branch-lon" label={b.longitude} value={draft.longitude} onChange={(value) => patch({ longitude: value })} rules={lonRules} showErrors={showErrors} inputClassName={BRANCH_INPUT} type="number" step="any" dir="ltr" />
+        <ValidatedField id="branch-sort" label={b.sortOrder} value={draft.sortOrder} onChange={(value) => patch({ sortOrder: value })} rules={sortRules} showErrors={showErrors} inputClassName={BRANCH_INPUT} type="number" min="0" step="1" />
         <div className="grid gap-2">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
             <span className="text-[15px] font-bold text-stone-800">{b.active}</span>
