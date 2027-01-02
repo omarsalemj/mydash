@@ -6,7 +6,8 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch, ValidatedField } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { formatOrderTotal } from '../orders'
 import { describeLoadError } from '../loadError'
@@ -160,6 +161,10 @@ function AddOnForm({ t, lang, api, addOn, choices, onClose, onDone }: {
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
+  const nameArRules = fieldRules({ label: a.nameAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const nameEnRules = fieldRules({ label: a.nameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const priceRules = fieldRules({ label: a.price, kind: 'number', required: true, minValue: 0 }, lang)
 
   const run = async (work: () => Promise<unknown>, message: string) => {
     setSaving(true)
@@ -175,7 +180,8 @@ function AddOnForm({ t, lang, api, addOn, choices, onClose, onDone }: {
 
   const submit = () => {
     const value = Number(price)
-    if (!itemId || !nameAr.trim() || !nameEn.trim() || nameAr.length > 200 || nameEn.length > 200 || price.trim() === '' || !Number.isFinite(value) || value < 0) {
+    if (!itemId || invalidFields([nameAr, nameArRules], [nameEn, nameEnRules], [price, priceRules])) {
+      setShowErrors(true)
       setError(a.invalid)
       return
     }
@@ -230,15 +236,9 @@ function AddOnForm({ t, lang, api, addOn, choices, onClose, onDone }: {
             {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
           </select>
         </Field>
-        <Field id="addon-name-ar" label={a.nameAr}>
-          <input id="addon-name-ar" type="text" maxLength={200} value={nameAr} onChange={(event) => setNameAr(event.target.value)} className={INPUT} />
-        </Field>
-        <Field id="addon-name-en" label={a.nameEn}>
-          <input id="addon-name-en" type="text" dir="ltr" maxLength={200} value={nameEn} onChange={(event) => setNameEn(event.target.value)} className={INPUT} />
-        </Field>
-        <Field id="addon-price" label={a.price}>
-          <input id="addon-price" type="number" inputMode="decimal" min={0} step="0.01" dir="ltr" value={price} onChange={(event) => setPrice(event.target.value)} className={INPUT} />
-        </Field>
+        <ValidatedField id="addon-name-ar" label={a.nameAr} value={nameAr} onChange={setNameAr} rules={nameArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={200} />
+        <ValidatedField id="addon-name-en" label={a.nameEn} value={nameEn} onChange={setNameEn} rules={nameEnRules} showErrors={showErrors} inputClassName={INPUT} dir="ltr" maxLength={200} />
+        <ValidatedField id="addon-price" label={a.price} value={price} onChange={setPrice} rules={priceRules} showErrors={showErrors} inputClassName={INPUT} type="number" inputMode="decimal" min={0} step="0.01" dir="ltr" />
         {addOn && (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
             <span className="text-sm font-bold text-stone-700">{a.active}</span>

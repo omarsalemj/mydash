@@ -10,7 +10,8 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, btnWarning, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, btnWarning, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, ValidatedField } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
 
@@ -32,7 +33,6 @@ type Data = {
   branches: BranchDetails[]
 }
 
-const PHONE_RE = /^\+?[0-9\s\-()]{7,20}$/
 const RESEND_COOLDOWN_MS = 60_000
 const STAFF_INPUT = `${INPUT} !h-11 !text-[15px]`
 const STAFF_BTN_PRIMARY = `${BTN_PRIMARY} !text-sm`
@@ -614,17 +614,22 @@ function StaffFormModal({ t, lang, api, mode, staff, roles, branches, onClose, o
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
   const toggle = (id: string) => setBranchIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+  // The API's own limits: a name of 2 to 200 characters, an email of at most
+  // 256, and a phone it will accept. The phone is optional, so an empty one is
+  // left to the server rather than refused here.
+  const nameRules = fieldRules({ label: s.fullName, kind: 'text', required: true, minLength: 2, maxLength: 200 }, lang)
+  const emailRules = fieldRules({ label: s.email, kind: 'email', required: true, maxLength: 256 }, lang)
+  const phoneRules = fieldRules({ label: s.phone, kind: 'phone' }, lang)
 
   const submit = async () => {
     const trimmedPhone = phone.trim()
-    if (
-      fullName.trim().length < 2 ||
-      (mode === 'invite' && !/^\S+@\S+\.\S+$/.test(email.trim())) ||
-      (trimmedPhone && (trimmedPhone.length > 50 || !PHONE_RE.test(trimmedPhone))) ||
-      !roleId ||
-      branchIds.length === 0
-    ) {
+    const textWrong = mode === 'invite'
+      ? invalidFields([fullName, nameRules], [email, emailRules], [phone, phoneRules])
+      : invalidFields([fullName, nameRules], [phone, phoneRules])
+    if (textWrong || !roleId || branchIds.length === 0) {
+      setShowErrors(true)
       setError(s.invalid)
       return
     }
@@ -662,17 +667,11 @@ function StaffFormModal({ t, lang, api, mode, staff, roles, branches, onClose, o
     >
       <form className="grid gap-4 text-[15px] sm:grid-cols-2 [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
-        <Field id="staff-name" label={s.fullName}>
-          <input id="staff-name" type="text" maxLength={200} value={fullName} onChange={(event) => setFullName(event.target.value)} className={STAFF_INPUT} />
-        </Field>
+        <ValidatedField id="staff-name" label={s.fullName} value={fullName} onChange={setFullName} rules={nameRules} showErrors={showErrors} inputClassName={STAFF_INPUT} maxLength={200} />
         {mode === 'invite' && (
-          <Field id="staff-email" label={s.email}>
-            <input id="staff-email" type="email" dir="ltr" value={email} onChange={(event) => setEmail(event.target.value)} className={`${STAFF_INPUT} text-start`} />
-          </Field>
+          <ValidatedField id="staff-email" label={s.email} value={email} onChange={setEmail} rules={emailRules} showErrors={showErrors} inputClassName={`${STAFF_INPUT} text-start`} type="email" dir="ltr" maxLength={256} />
         )}
-        <Field id="staff-phone" label={s.phone}>
-          <input id="staff-phone" type="tel" dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} className={`${STAFF_INPUT} text-start`} />
-        </Field>
+        <ValidatedField id="staff-phone" label={s.phone} value={phone} onChange={setPhone} rules={phoneRules} showErrors={showErrors} inputClassName={`${STAFF_INPUT} text-start`} type="tel" dir="ltr" />
         <Field id="staff-role" label={s.role}>
           <select id="staff-role" value={roleId} onChange={(event) => setRoleId(event.target.value)} className={STAFF_INPUT}>
             {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}

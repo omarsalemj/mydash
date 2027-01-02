@@ -6,7 +6,8 @@ import { canOpenPage } from '../pageAccess'
 import type { Lang, T } from '../i18n'
 import { PageHeading } from '../components/PageHeading'
 import { BanknoteIcon, CreditCardIcon, SpinnerIcon, WalletIcon } from '../icons'
-import { BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Switch } from '../manage/kit'
+import { BTN_PRIMARY, EmptyPanel, ErrorPanel, INPUT, LoadingPanel, Switch, ValidatedField, ValidatedTextArea } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
 
@@ -100,10 +101,26 @@ function MethodCard({ lang, method, canManage, onSave, onError }: {
   })
   const [saving, setSaving] = useState(false)
   const [invalid, setInvalid] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
   const patch = (next: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...next }))
+  // The method name is the only text a customer reads on the checkout, so both
+  // languages are required and each stays in its own script. The instructions
+  // mirror the API's 500-character cap.
+  const nameArRules = fieldRules({ label: p.nameAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const nameEnRules = fieldRules({ label: p.nameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const accountRules = fieldRules({ label: p.account, kind: 'text', maxLength: 100 }, lang)
+  const instructionsArRules = fieldRules({ label: p.instructionsAr, kind: 'arabicText', maxLength: 500 }, lang)
+  const instructionsEnRules = fieldRules({ label: p.instructionsEn, kind: 'latinText', maxLength: 500 }, lang)
 
   const submit = async () => {
-    if (!draft.nameAr.trim() || !draft.nameEn.trim() || draft.instructionsAr.length > 500 || draft.instructionsEn.length > 500) {
+    if (invalidFields(
+      [draft.nameAr, nameArRules],
+      [draft.nameEn, nameEnRules],
+      [draft.accountIdentifier, accountRules],
+      [draft.instructionsAr, instructionsArRules],
+      [draft.instructionsEn, instructionsEnRules],
+    )) {
+      setShowErrors(true)
       setInvalid(true)
       return
     }
@@ -138,23 +155,13 @@ function MethodCard({ lang, method, canManage, onSave, onError }: {
       <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {invalid && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-xs font-bold text-error-700">{p.invalid}</p>}
         <Switch checked={isCash ? true : draft.isEnabled} label={`${p.methods[method.paymentMethod]}: ${p.enabled}`} disabled={isCash || !canManage} onChange={() => patch({ isEnabled: !draft.isEnabled })} />
-        <Field id={`${id}-name-ar`} label={p.nameAr}>
-          <input id={`${id}-name-ar`} type="text" maxLength={200} value={draft.nameAr} disabled={!canManage} onChange={(event) => patch({ nameAr: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id={`${id}-name-en`} label={p.nameEn}>
-          <input id={`${id}-name-en`} type="text" maxLength={200} dir="ltr" value={draft.nameEn} disabled={!canManage} onChange={(event) => patch({ nameEn: event.target.value })} className={`${INPUT} text-start`} />
-        </Field>
+        <ValidatedField id={`${id}-name-ar`} label={p.nameAr} value={draft.nameAr} onChange={(value) => patch({ nameAr: value })} rules={nameArRules} showErrors={showErrors} disabled={!canManage} inputClassName={INPUT} maxLength={200} />
+        <ValidatedField id={`${id}-name-en`} label={p.nameEn} value={draft.nameEn} onChange={(value) => patch({ nameEn: value })} rules={nameEnRules} showErrors={showErrors} disabled={!canManage} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={200} />
         {!isCash && (
-          <Field id={`${id}-account`} label={p.account}>
-            <input id={`${id}-account`} type="text" maxLength={100} dir="ltr" value={draft.accountIdentifier} disabled={!canManage} onChange={(event) => patch({ accountIdentifier: event.target.value })} className={`${INPUT} text-start`} />
-          </Field>
+          <ValidatedField id={`${id}-account`} label={p.account} value={draft.accountIdentifier} onChange={(value) => patch({ accountIdentifier: value })} rules={accountRules} showErrors={showErrors} disabled={!canManage} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={100} />
         )}
-        <Field id={`${id}-ins-ar`} label={p.instructionsAr}>
-          <textarea id={`${id}-ins-ar`} rows={2} maxLength={500} value={draft.instructionsAr} disabled={!canManage} onChange={(event) => patch({ instructionsAr: event.target.value })} className={INPUT} />
-        </Field>
-        <Field id={`${id}-ins-en`} label={p.instructionsEn}>
-          <textarea id={`${id}-ins-en`} rows={2} maxLength={500} dir="ltr" value={draft.instructionsEn} disabled={!canManage} onChange={(event) => patch({ instructionsEn: event.target.value })} className={`${INPUT} text-start`} />
-        </Field>
+        <ValidatedTextArea id={`${id}-ins-ar`} label={p.instructionsAr} value={draft.instructionsAr} onChange={(value) => patch({ instructionsAr: value })} rules={instructionsArRules} showErrors={showErrors} disabled={!canManage} inputClassName={INPUT} rows={2} maxLength={500} />
+        <ValidatedTextArea id={`${id}-ins-en`} label={p.instructionsEn} value={draft.instructionsEn} onChange={(value) => patch({ instructionsEn: value })} rules={instructionsEnRules} showErrors={showErrors} disabled={!canManage} inputClassName={`${INPUT} text-start`} rows={2} dir="ltr" maxLength={500} />
         {canManage && (
           <button type="submit" disabled={saving} className={BTN_PRIMARY}>
             {saving && <SpinnerIcon className="h-4 w-4" />}

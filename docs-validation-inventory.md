@@ -1,0 +1,155 @@
+# Input inventory: instant validation (mydash)
+
+Every input in the dashboard, the rule that fits it, and where it stands.
+`kind` is the shared `FieldKind` from `src/manage/fieldRules.ts`; limits in
+brackets are the ones the API itself enforces (mirrored exactly).
+
+Status: **done** = uses `ValidatedField` / `ValidatedTextArea` with shared rules
+and a save guard built from the same rules. **pending** = still the old markup.
+
+## Covered in this branch
+
+| File | Field (id) | Holds | Rule |
+| --- | --- | --- | --- |
+| pages/CategoriesPage | cat-name-ar | category name, Arabic | arabicText, required, max 200 (API 200) |
+| pages/CategoriesPage | cat-name-en | category name, English | latinText, required, max 200 |
+| pages/AddOnsPage | addon-name-ar | add-on name, Arabic | arabicText, required, max 200 |
+| pages/AddOnsPage | addon-name-en | add-on name, English | latinText, required, max 200 |
+| pages/AddOnsPage | addon-price | add-on price | number, required, min 0 |
+| pages/PaymentsPage | {method}-name-ar | payment method name, Arabic | arabicText, required, max 200 |
+| pages/PaymentsPage | {method}-name-en | payment method name, English | latinText, required, max 200 |
+| pages/PaymentsPage | {method}-account | InstaPay / wallet handle | text, max 100 |
+| pages/PaymentsPage | {method}-ins-ar | checkout instructions, Arabic | arabicText, max 500 |
+| pages/PaymentsPage | {method}-ins-en | checkout instructions, English | latinText, max 500 |
+| pages/StaffPage | staff-name | staff full name | text, required, 2-200 (API 2..200) |
+| pages/StaffPage | staff-email | invitation email | email, required, max 256 (API 256) |
+| pages/StaffPage | staff-phone | staff phone | phone, optional (API: 7-20 chars) |
+
+## Pending, with the rule each field gets
+
+### pages/MenuItemsPage
+| Field (id) | Holds | Rule |
+| --- | --- | --- |
+| item-name-ar | item name, Arabic | arabicText, required, max 200 |
+| item-name-en | item name, English | latinText, required, max 200 |
+| item-desc-ar | description, Arabic | arabicText, max 1000 |
+| item-desc-en | description, English | latinText, max 1000 |
+| item-price | base price | number, required, min 0 |
+| item-image | image file | type/size from `OFFER_IMAGE_TYPES`, `OFFER_IMAGE_MAX_BYTES` |
+| addon name-ar / name-en / price (per row) | item add-ons | arabicText / latinText required max 200, price number min 0 |
+| size name-ar / name-en / price (per row) | item sizes | arabicText / latinText required max 200, price number min 0 |
+| size default (radio) | one default | not a text rule; the API allows one |
+
+### pages/MenuPage, pages/MenuPage branch scope
+No free-text inputs; category and item screens above carry the fields.
+
+### pages/OffersPage
+| Field (id) | Holds | Rule |
+| --- | --- | --- |
+| offer-title-ar | offer title, Arabic | arabicText, required, max 200 |
+| offer-title-en | offer title, English | latinText, required, max 200 |
+| offer-desc-ar / -en | description | arabicText / latinText, max 1000 |
+| offer-price | offer price | number, required, min > 0 (API `> 0`) |
+| offer-starts / offer-ends | offer window | required; ends after starts (API `end > start`) |
+| offer row quantity | units per item | integer, required, min 1 |
+| offer-image | image file | `OFFER_IMAGE_TYPES`, `OFFER_IMAGE_MAX_BYTES` |
+
+### pages/DailyOffersPage
+| Field (id) | Holds | Rule |
+| --- | --- | --- |
+| daily-title-ar / -en | daily offer title | arabicText / latinText, required, max 200 |
+| daily-desc-ar / -en | description | arabicText / latinText, max 1000 |
+| daily-from / daily-to | daily time window | required `HH:MM`; must differ; (API: start != end) |
+| daily-starts / daily-ends | campaign window | required; ends after starts |
+| daily-value | discount | percent: number, required, 0-100 exclusive for Percentage (API `>0 && <100`) |
+| row override price | per-item price | number, min > 0 when set (API `> 0`) |
+
+### pages/CouponsPage
+| Field (id) | Holds | Rule |
+| --- | --- | --- |
+| coupon-code | coupon code | code `/^[A-Za-z0-9_-]{3,32}$/`, required (API exact) |
+| coupon-title-ar / -en | coupon title | arabicText / latinText, required, max 200 |
+| coupon-value | discount | percent 0-100 when Percentage (API `>0`, `<=100`), else number > 0 |
+| coupon-max | max discount | number, min > 0 when set |
+| coupon-min | minimum order | number, min 0 |
+| coupon-uses / coupon-uses-customer | use limits | integer, min 1 when set |
+| coupon-starts / coupon-ends | window | required; ends after starts (API `end > start`) |
+
+### pages/BranchesPage
+| Field (id) | Holds | Rule |
+| --- | --- | --- |
+| branch-name-ar / -en | branch name | arabicText / latinText, required, max 200 |
+| branch-address | address | text, required (API requires non-empty) |
+| branch-phone | branch phone | phone, optional |
+| branch-lat / branch-lon | coordinates | number, required, -90..90 / -180..180 (API) |
+| branch-sort | sort order | integer, required, min 0 |
+| delivery-base / delivery-km | delivery fees | number, required, min 0 |
+| delivery-radius | max radius km | number, required, > 0 and <= 9999.99 (API) |
+| working-hour from/to per day | opening hours | time; close after open unless `closesNextDay` (API) |
+
+### pages/RolesPage
+| Field (id) | Holds | Rule |
+| --- | --- | --- |
+| role-name | role name | text, required, max 100 (API) |
+| role-description | description | text, max 500 (API) |
+
+### pages/SettingsPage
+| Field (id) | Holds | Rule |
+| --- | --- | --- |
+| settings-name | restaurant name | text, required, max 200 |
+| settings-phone | restaurant phone | phone, optional |
+| settings-address | address | text, required |
+| settings-delivery / settings-minimum | fees | number, required, min 0 |
+| settings-prep | prep time | integer, required, min 0 |
+| settings-weekdays-from/-to, settings-friday-from/-to | opening hours | time; close after open |
+| settings-instapay | InstaPay handle | text, required when the method is on |
+| settings-wallets | wallet numbers | text, max per line |
+| settings-current/new/confirm-password | password change | required, strength via `changePassword`, confirm matches |
+
+### pages/LoyaltyPage (the largest surface)
+| Field (id) | Holds | Rule |
+| --- | --- | --- |
+| loy-name-ar / -en | program name | arabicText / latinText, required, max 200 (API) |
+| loy-value | currency value per point | number, required, min 0 |
+| loy-min | min points to redeem | integer, required, min 1 |
+| loy-max | max discount % | percent, required, > 0 and <= 100 (API) |
+| loy-expiry | inactivity days | integer, min 1, max 3650 |
+| loy-ppb / loy-block | points per currency block | integer min 1 / number min 0 |
+| loy-ppo | points per order | integer, min 0 |
+| loy-nth / loy-nth-bonus | nth-order milestone | integer min 2 / integer min 0 |
+| loy-signup / loy-referral | bonus points | integer, min 0 |
+| pr-min / pr-max / pr-points (per range) | price ranges | number min 0; max after min; points integer min 0 |
+| tier-code (per tier) | tier code | code, required, max 40 (API) |
+| tier-name-ar / -en (per tier) | tier name | arabicText required max 100 / latinText max 100 |
+| tier-min / tier-mult (per tier) | threshold, multiplier | integer min 0 / number min 1 |
+| streak-window / streak-grace | streak days | integer, min 1 |
+| ms-orders / ms-badge-ar / ms-badge-en / ms-mult / ms-bonus (per milestone) | milestones | integer min 1 / arabicText required max 60 / latinText max 60 / number min 1 / integer min 0 |
+| sim-sub / sim-disc / sim-orders / sim-mult | simulator | number min 0 / number min 0 / integer min 1 / number min 1 |
+| rw-cost | reward cost | integer, required, min 1 |
+| rw-title-ar / -en | reward title | arabicText / latinText, required, max 200 |
+| rw-desc-ar / -en | reward description | arabicText / latinText, max 500 |
+| rw-discount | voucher discount | percent when percentage voucher (API `>0`, `<=100`), else number > 0 |
+| rw-cap / rw-min | caps | number, min 0 when set |
+| rw-validity | validity days | integer, min 1, max 3650 |
+| rw-per | max per customer | integer, min 1 |
+| rw-sort | sort order | integer, min 0 |
+| rw-image | reward image | `LOYALTY_IMAGE_TYPES`, `LOYALTY_IMAGE_MAX_BYTES` |
+
+### Components with inputs
+| File | Field | Rule |
+| --- | --- | --- |
+| components/Dialogs.tsx | confirm/quantity text inputs | text or integer, required when the dialog needs a value |
+| components/ReasonDialog.tsx | rejection reason | text, required, max 500 |
+| components/OrdersHistoryTable.tsx | history filters (search, dates, selects) | search max 200 (API); date range end after start |
+| branches/BranchSelector.tsx | branch search / picker | search max 200; select required |
+| components/Login.tsx, SetPassword.tsx, AcceptInvitation.tsx | email, password, token | already on the portable `validation/Field` with live errors |
+
+## What "done" means here
+
+`ValidatedField` shows the error while the user types (leniently: an unfinished
+value is not an error), on blur, and after a refused save; the message names the
+field, says what is wrong and what to type instead; the input gets
+`aria-invalid` and a red border; the message is tied with `aria-describedby` and
+lives in a polite live region. The same rules are used by `invalidFields(...)`
+in the save handler, so a save can never refuse something the form has not
+already flagged, and the server's own errors still surface as before.

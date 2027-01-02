@@ -7,7 +7,8 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { ArrowDownIcon, ArrowUpIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, INPUT, LoadingPanel, Pill, ValidatedField } from '../manage/kit'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
 
@@ -183,9 +184,16 @@ function CategoryForm({ t, lang, api, editing, siblings, onClose, onDone }: {
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
+  // The name fields say what they hold, and the rules say what that costs: an
+  // Arabic name is Arabic letters, an English name is English letters, and the
+  // API's 200-character limit is the field's limit too.
+  const nameArRules = fieldRules({ label: k.nameAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const nameEnRules = fieldRules({ label: k.nameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
 
   const submit = async () => {
-    if (!nameAr.trim() || !nameEn.trim() || nameAr.length > 200 || nameEn.length > 200) {
+    if (invalidFields([nameAr, nameArRules], [nameEn, nameEnRules])) {
+      setShowErrors(true)
       setError(k.invalid)
       return
     }
@@ -240,12 +248,8 @@ function CategoryForm({ t, lang, api, editing, siblings, onClose, onDone }: {
     >
       <form className="grid gap-4 text-[15px] [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">{error}</p>}
-        <Field id="cat-name-ar" label={k.nameAr}>
-          <input id="cat-name-ar" type="text" maxLength={200} value={nameAr} onChange={(event) => setNameAr(event.target.value)} className={CATEGORY_INPUT} />
-        </Field>
-        <Field id="cat-name-en" label={k.nameEn}>
-          <input id="cat-name-en" type="text" dir="ltr" maxLength={200} value={nameEn} onChange={(event) => setNameEn(event.target.value)} className={CATEGORY_INPUT} />
-        </Field>
+        <ValidatedField id="cat-name-ar" label={k.nameAr} value={nameAr} onChange={setNameAr} rules={nameArRules} showErrors={showErrors} inputClassName={CATEGORY_INPUT} maxLength={200} />
+        <ValidatedField id="cat-name-en" label={k.nameEn} value={nameEn} onChange={setNameEn} rules={nameEnRules} showErrors={showErrors} inputClassName={CATEGORY_INPUT} dir="ltr" maxLength={200} />
       </form>
     </Modal>
   )
