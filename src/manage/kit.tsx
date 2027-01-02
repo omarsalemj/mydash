@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { SpinnerIcon } from '../icons'
+import { liveError, type Rule } from '../validation'
 
 // Small shared pieces for the management screens
 export const INPUT =
@@ -47,6 +48,101 @@ export function Field({ id, label, hint, children }: { id: string; label: string
       <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-ink-700">{label}</label>
       {children}
       {hint && <p className="mt-1 text-[11px] text-ink-500">{hint}</p>}
+    </div>
+  )
+}
+
+// One field, one behaviour, everywhere: the label, the input, the red border and
+// the message under it are the same on every screen. The message is the one the
+// shared rules produce, it is tied to the field with aria-describedby, and it
+// lives in a polite live region so a screen reader reads it as it appears.
+export const INVALID_FIELD =
+  'aria-[invalid=true]:!border-error-600 aria-[invalid=true]:!bg-error-50 aria-[invalid=true]:!ring-2 aria-[invalid=true]:!ring-error-100'
+
+const ERROR_TEXT = 'mt-1 block text-[11px] font-bold leading-relaxed text-error-700'
+
+type FieldShell = {
+  id: string
+  label: string
+  value: string
+  rules?: Rule[]
+  /** Show every error now: set after a save was refused. */
+  showErrors?: boolean
+  hint?: string
+}
+
+function useFieldError(id: string, value: string, rules: Rule[], showErrors: boolean, disabled: boolean) {
+  const [blurred, setBlurred] = useState(false)
+  const error = disabled ? null : liveError(value, rules, blurred || showErrors)
+  const onBlur = () => setBlurred(true)
+  const errorId = `${id}-error`
+  const hintId = `${id}-hint`
+  const describedBy = [error ? errorId : null, !error && errorId ? hintId : null].filter(Boolean).join(' ') || undefined
+  return { error, onBlur, errorId, hintId, describedBy }
+}
+
+export function ValidatedField({
+  id,
+  label,
+  value,
+  onChange,
+  rules = [],
+  showErrors = false,
+  hint,
+  inputClassName = INPUT,
+  disabled,
+  ...input
+}: FieldShell & { onChange: (value: string) => void; inputClassName?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange' | 'className'>) {
+  const { error, onBlur, errorId, hintId, describedBy } = useFieldError(id, value, rules, showErrors, Boolean(disabled))
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-ink-700">{label}</label>
+      <input
+        {...input}
+        id={id}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={`${inputClassName} ${INVALID_FIELD}`}
+      />
+      <p id={errorId} aria-live="polite" className={error ? ERROR_TEXT : 'sr-only'}>{error ?? ''}</p>
+      {!error && hint && <p id={hintId} className="mt-1 text-[11px] text-ink-500">{hint}</p>}
+    </div>
+  )
+}
+
+export function ValidatedTextArea({
+  id,
+  label,
+  value,
+  onChange,
+  rules = [],
+  showErrors = false,
+  hint,
+  inputClassName = INPUT,
+  disabled,
+  ...input
+}: FieldShell & { onChange: (value: string) => void; inputClassName?: string } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id' | 'value' | 'onChange' | 'className'>) {
+  const { error, onBlur, errorId, hintId, describedBy } = useFieldError(id, value, rules, showErrors, Boolean(disabled))
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-ink-700">{label}</label>
+      <textarea
+        {...input}
+        id={id}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={`${inputClassName} ${INVALID_FIELD}`}
+      />
+      <p id={errorId} aria-live="polite" className={error ? ERROR_TEXT : 'sr-only'}>{error ?? ''}</p>
+      {!error && hint && <p id={hintId} className="mt-1 text-[11px] text-ink-500">{hint}</p>}
     </div>
   )
 }
