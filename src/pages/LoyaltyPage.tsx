@@ -22,7 +22,7 @@ import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { CloseIcon, CoinsIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch, ValidatedField } from '../manage/kit'
-import { fieldRules } from '../manage/fieldRules'
+import { fieldRules, invalidFields } from '../manage/fieldRules'
 import { loyaltyCopy } from '../manage/loyaltyText'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
@@ -1021,6 +1021,29 @@ function RewardForm({ t, lang, api, reward, uploadsEnabled, onClose, onDone }: {
 
   const selectedItem = items.find((item) => item.id === draft.menuItemId)
 
+  const [showErrors, setShowErrors] = useState(false)
+  // The API's limits for a reward: a cost of at least one point, both titles in
+  // their own script, descriptions at most 500, a discount above zero (a
+  // percentage at most 100), the caps above zero when they are set, a validity
+  // between 1 and 3650 days, and a whole number per customer.
+  const costRules = fieldRules({ label: l.pointsCost, kind: 'integer', required: true, minValue: 1 }, lang)
+  const rewardTitleArRules = fieldRules({ label: l.titleAr, kind: 'arabicText', required: true, maxLength: 200 }, lang)
+  const rewardTitleEnRules = fieldRules({ label: l.titleEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
+  const rewardDescArRules = fieldRules({ label: l.descAr, kind: 'arabicText', maxLength: 500 }, lang)
+  const rewardDescEnRules = fieldRules({ label: l.descEn, kind: 'latinText', maxLength: 500 }, lang)
+  // Only the two voucher types carry a discount, so only they are judged on one:
+  // a free item or free delivery leaves the field out of the form entirely.
+  const rewardDiscountRules = type === 'PercentageDiscountVoucher'
+    ? fieldRules({ label: l.discountPercent, kind: 'percent', required: true, greaterThan: 0 }, lang)
+    : type === 'FixedDiscountVoucher'
+      ? fieldRules({ label: l.discountAmount, kind: 'number', required: true, greaterThan: 0 }, lang)
+      : []
+  const capRules = fieldRules({ label: l.maxDiscountAmount, kind: 'number', greaterThan: 0 }, lang)
+  const minOrderRules = fieldRules({ label: l.minOrder, kind: 'number', minValue: 0 }, lang)
+  const validityRules = fieldRules({ label: l.validityDays, kind: 'integer', minValue: 1, maxValue: 3650 }, lang)
+  const perCustomerRules = fieldRules({ label: l.maxPerCustomer, kind: 'integer', minValue: 1 }, lang)
+  const rewardSortRules = fieldRules({ label: l.sortOrder, kind: 'integer', required: true, minValue: 0 }, lang)
+
   const onFile = (file: File | null) => {
     if (file && (!(LOYALTY_IMAGE_TYPES as readonly string[]).includes(file.type) || file.size > LOYALTY_IMAGE_MAX_BYTES || file.size < 1)) {
       setError(l.imageBad)
@@ -1039,7 +1062,23 @@ function RewardForm({ t, lang, api, reward, uploadsEnabled, onClose, onDone }: {
     const perCustomer = optionalNumber(draft.maxRedemptionsPerCustomer)
     const cost = Number(draft.pointsCost)
     const sort = Number(draft.sortOrder || '0')
-    if ([discount, cap, min, validity, perCustomer].includes('bad')) {
+    if (
+      [discount, cap, min, validity, perCustomer].includes('bad') ||
+      invalidFields(
+        [draft.pointsCost, costRules],
+        [draft.titleAr, rewardTitleArRules],
+        [draft.titleEn, rewardTitleEnRules],
+        [draft.descriptionAr, rewardDescArRules],
+        [draft.descriptionEn, rewardDescEnRules],
+        [draft.discountValue, rewardDiscountRules],
+        [draft.maxDiscountAmount, capRules],
+        [draft.minOrderSubTotal, minOrderRules],
+        [draft.redemptionValidityDays, validityRules],
+        [draft.maxRedemptionsPerCustomer, perCustomerRules],
+        [draft.sortOrder, rewardSortRules],
+      )
+    ) {
+      setShowErrors(true)
       setError(l.invalidReward)
       return
     }
@@ -1132,21 +1171,11 @@ function RewardForm({ t, lang, api, reward, uploadsEnabled, onClose, onDone }: {
             {LOYALTY_REWARD_TYPES.map((value) => <option key={value} value={value}>{l.rewardTypes[value]}</option>)}
           </select>
         </Field>
-        <Field id="rw-cost" label={l.pointsCost}>
-          <input id="rw-cost" type="number" min="1" step="1" inputMode="numeric" value={draft.pointsCost} onChange={(e) => patch({ pointsCost: e.target.value })} className={INPUT} />
-        </Field>
-        <Field id="rw-title-ar" label={l.titleAr}>
-          <input id="rw-title-ar" type="text" maxLength={200} value={draft.titleAr} onChange={(e) => patch({ titleAr: e.target.value })} className={INPUT} />
-        </Field>
-        <Field id="rw-title-en" label={l.titleEn}>
-          <input id="rw-title-en" type="text" dir="ltr" maxLength={200} value={draft.titleEn} onChange={(e) => patch({ titleEn: e.target.value })} className={`${INPUT} text-start`} />
-        </Field>
-        <Field id="rw-desc-ar" label={l.descAr}>
-          <input id="rw-desc-ar" type="text" maxLength={500} value={draft.descriptionAr} onChange={(e) => patch({ descriptionAr: e.target.value })} className={INPUT} />
-        </Field>
-        <Field id="rw-desc-en" label={l.descEn}>
-          <input id="rw-desc-en" type="text" dir="ltr" maxLength={500} value={draft.descriptionEn} onChange={(e) => patch({ descriptionEn: e.target.value })} className={`${INPUT} text-start`} />
-        </Field>
+        <ValidatedField id="rw-cost" label={l.pointsCost} value={draft.pointsCost} onChange={(value) => patch({ pointsCost: value })} rules={costRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+        <ValidatedField id="rw-title-ar" label={l.titleAr} value={draft.titleAr} onChange={(value) => patch({ titleAr: value })} rules={rewardTitleArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={200} />
+        <ValidatedField id="rw-title-en" label={l.titleEn} value={draft.titleEn} onChange={(value) => patch({ titleEn: value })} rules={rewardTitleEnRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={200} />
+        <ValidatedField id="rw-desc-ar" label={l.descAr} value={draft.descriptionAr} onChange={(value) => patch({ descriptionAr: value })} rules={rewardDescArRules} showErrors={showErrors} inputClassName={INPUT} maxLength={500} />
+        <ValidatedField id="rw-desc-en" label={l.descEn} value={draft.descriptionEn} onChange={(value) => patch({ descriptionEn: value })} rules={rewardDescEnRules} showErrors={showErrors} inputClassName={`${INPUT} text-start`} dir="ltr" maxLength={500} />
         {type === 'FreeMenuItem' && (
           <>
             <Field id="rw-item" label={l.menuItem}>
@@ -1166,27 +1195,15 @@ function RewardForm({ t, lang, api, reward, uploadsEnabled, onClose, onDone }: {
           </>
         )}
         {(type === 'FixedDiscountVoucher' || type === 'PercentageDiscountVoucher') && (
-          <Field id="rw-discount" label={type === 'PercentageDiscountVoucher' ? l.discountPercent : l.discountAmount}>
-            <input id="rw-discount" type="number" min="0" step="0.01" inputMode="decimal" value={draft.discountValue} onChange={(e) => patch({ discountValue: e.target.value })} className={INPUT} />
-          </Field>
+          <ValidatedField id="rw-discount" label={type === 'PercentageDiscountVoucher' ? l.discountPercent : l.discountAmount} value={draft.discountValue} onChange={(value) => patch({ discountValue: value })} rules={rewardDiscountRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
         )}
         {type === 'PercentageDiscountVoucher' && (
-          <Field id="rw-cap" label={l.maxDiscountAmount}>
-            <input id="rw-cap" type="number" min="0" step="0.01" inputMode="decimal" placeholder={l.noLimit} value={draft.maxDiscountAmount} onChange={(e) => patch({ maxDiscountAmount: e.target.value })} className={INPUT} />
-          </Field>
+          <ValidatedField id="rw-cap" label={l.maxDiscountAmount} placeholder={l.noLimit} value={draft.maxDiscountAmount} onChange={(value) => patch({ maxDiscountAmount: value })} rules={capRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
         )}
-        <Field id="rw-min" label={l.minOrder}>
-          <input id="rw-min" type="number" min="0" step="0.01" inputMode="decimal" placeholder={l.noLimit} value={draft.minOrderSubTotal} onChange={(e) => patch({ minOrderSubTotal: e.target.value })} className={INPUT} />
-        </Field>
-        <Field id="rw-validity" label={l.validityDays}>
-          <input id="rw-validity" type="number" min="1" max="3650" step="1" inputMode="numeric" placeholder={l.noLimit} value={draft.redemptionValidityDays} onChange={(e) => patch({ redemptionValidityDays: e.target.value })} className={INPUT} />
-        </Field>
-        <Field id="rw-per" label={l.maxPerCustomer}>
-          <input id="rw-per" type="number" min="1" step="1" inputMode="numeric" placeholder={l.noLimit} value={draft.maxRedemptionsPerCustomer} onChange={(e) => patch({ maxRedemptionsPerCustomer: e.target.value })} className={INPUT} />
-        </Field>
-        <Field id="rw-sort" label={l.sortOrder}>
-          <input id="rw-sort" type="number" min="0" step="1" inputMode="numeric" value={draft.sortOrder} onChange={(e) => patch({ sortOrder: e.target.value })} className={INPUT} />
-        </Field>
+        <ValidatedField id="rw-min" label={l.minOrder} placeholder={l.noLimit} value={draft.minOrderSubTotal} onChange={(value) => patch({ minOrderSubTotal: value })} rules={minOrderRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
+        <ValidatedField id="rw-validity" label={l.validityDays} placeholder={l.noLimit} value={draft.redemptionValidityDays} onChange={(value) => patch({ redemptionValidityDays: value })} rules={validityRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" max="3650" step="1" inputMode="numeric" />
+        <ValidatedField id="rw-per" label={l.maxPerCustomer} placeholder={l.noLimit} value={draft.maxRedemptionsPerCustomer} onChange={(value) => patch({ maxRedemptionsPerCustomer: value })} rules={perCustomerRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+        <ValidatedField id="rw-sort" label={l.sortOrder} value={draft.sortOrder} onChange={(value) => patch({ sortOrder: value })} rules={rewardSortRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="1" inputMode="numeric" />
         <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
           <span className="text-sm font-bold text-stone-800">{l.active}</span>
           <Switch checked={draft.isActive} label={l.active} onChange={() => patch({ isActive: !draft.isActive })} />

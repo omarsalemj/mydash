@@ -496,7 +496,8 @@ describe('rewards tab', () => {
     await user.click(screen.getByRole('button', { name: c.save }))
     expect(await screen.findByText(l.invalidReward)).toBeInTheDocument()
     expect(await api.listLoyaltyRewards()).toHaveLength(0)
-    expect(create).toHaveBeenCalledTimes(1)
+    // The field rules catch it first, so the server is never asked
+    expect(create).not.toHaveBeenCalled()
   })
 
   it('requires an item for a free-item reward', async () => {
