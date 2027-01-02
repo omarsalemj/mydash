@@ -15,6 +15,7 @@ export {
   lessThanError,
   maxValueError,
   percentError,
+  rangeError,
   urlError,
   patternError,
   afterError,

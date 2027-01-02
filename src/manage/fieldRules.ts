@@ -17,6 +17,7 @@ import {
   patternError,
   percentError,
   phoneError,
+  rangeError,
   requiredError,
   urlError,
   type Rule,
@@ -52,6 +53,8 @@ export type FieldSpec = {
   greaterThan?: number
   /** A value that must stay below this ceiling, not at it. */
   lessThan?: number
+  /** A value that must sit inside this range, said as the range it must be in. */
+  range?: [number, number]
   /** End of a range: the start field's value, which this must come after. */
   after?: string
   /** A value that must differ from another field (a window that cannot start and end together). */
@@ -75,6 +78,7 @@ type Messages = {
   minValue: (min: number) => string
   greaterThan: (min: number) => string
   lessThan: (max: number) => string
+  range: (min: number, max: number, label: string) => string
   maxValue: (max: number) => string
   minLength: (min: number) => string
   maxLength: (max: number) => string
@@ -96,6 +100,7 @@ const AR: Messages = {
   minValue: (min) => `أقل قيمة مسموحة ${min}.`,
   greaterThan: (min) => `لازم تكون أكبر من ${min}.`,
   lessThan: (max) => `لازم تكون أقل من ${max}.`,
+  range: (min, max, label) => `${label} من ${min} لـ ${max}.`,
   maxValue: (max) => `أكبر قيمة مسموحة ${max}.`,
   minLength: (min) => `على الأقل ${min} حروف.`,
   maxLength: (max) => `الحد الأقصى ${max} حرف. اختصر النص.`,
@@ -117,6 +122,7 @@ const EN: Messages = {
   minValue: (min) => `The lowest allowed value is ${min}.`,
   greaterThan: (min) => `It has to be more than ${min}.`,
   lessThan: (max) => `It has to be less than ${max}.`,
+  range: (min, max, label) => `${label} has to be between ${min} and ${max}.`,
   maxValue: (max) => `The highest allowed value is ${max}.`,
   minLength: (min) => `At least ${min} characters.`,
   maxLength: (max) => `At most ${max} characters. Shorten it.`,
@@ -168,6 +174,7 @@ export function fieldRules(spec: FieldSpec, lang: Lang): Rule[] {
   if (spec.minValue !== undefined) rules.push(minValueError(spec.minValue, m.minValue(spec.minValue)))
   if (spec.greaterThan !== undefined) rules.push(greaterThanError(spec.greaterThan, m.greaterThan(spec.greaterThan)))
   if (spec.lessThan !== undefined) rules.push(lessThanError(spec.lessThan, m.lessThan(spec.lessThan)))
+  if (spec.range !== undefined) rules.push(rangeError(spec.range[0], spec.range[1], m.range(spec.range[0], spec.range[1], spec.label)))
   if (spec.maxValue !== undefined) rules.push(maxValueError(spec.maxValue, m.maxValue(spec.maxValue)))
   if (spec.differentFrom !== undefined) rules.push(differentFromError(spec.differentFrom, m.different))
   if (spec.after !== undefined) rules.push(afterError(spec.after, m.after))

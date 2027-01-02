@@ -413,8 +413,8 @@ function BranchForm({ t, lang, api, branch, timeZoneId, onClose, onDone }: {
   const nameEnRules = fieldRules({ label: b.nameEn, kind: 'latinText', required: true, maxLength: 200 }, lang)
   const addressRules = fieldRules({ label: b.address, kind: 'text', required: true }, lang)
   const phoneRules = fieldRules({ label: b.phone, kind: 'phone' }, lang)
-  const latRules = fieldRules({ label: b.latitude, kind: 'number', minValue: -90, maxValue: 90 }, lang)
-  const lonRules = fieldRules({ label: b.longitude, kind: 'number', minValue: -180, maxValue: 180 }, lang)
+  const latRules = fieldRules({ label: b.latitude, kind: 'number', range: [-90, 90] }, lang)
+  const lonRules = fieldRules({ label: b.longitude, kind: 'number', range: [-180, 180] }, lang)
   const sortRules = fieldRules({ label: b.sortOrder, kind: 'integer', required: true, minValue: 0 }, lang)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
   const patchHour = (index: number, next: Partial<BranchWorkingHour>) => {

@@ -118,6 +118,14 @@ export function maxValueError<T extends string>(max: number, message: T): Rule<T
   }
 }
 
+/** A number that has to sit inside a range, worded as the range it must be in. */
+export function rangeError<T extends string>(min: number, max: number, message: T): Rule<T> {
+  return (value) => {
+    const parsed = numeric(value)
+    return parsed !== null && (parsed < min || parsed > max) ? message : null
+  }
+}
+
 /** A percentage: a number from 0 to 100. */
 export function percentError<T extends string>(message: T): Rule<T> {
   return (value) => {

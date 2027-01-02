@@ -101,6 +101,7 @@ export default function SettingsPage({
   const nameRules = fieldRules({ label: t.settingsPage.restaurantName, kind: 'text', required: true }, fieldLang)
   const phoneRules = fieldRules({ label: t.settingsPage.branchPhone, kind: 'phone' }, fieldLang)
   const addressRules = fieldRules({ label: t.settingsPage.address, kind: 'text', required: true }, fieldLang)
+  const feeRules = fieldRules({ label: t.settingsPage.deliveryFee, kind: 'number', required: true, minValue: 0 }, fieldLang)
   const fromRules = fieldRules({ label: t.settingsPage.from, required: true }, fieldLang)
   const toRules = fieldRules({ label: t.settingsPage.to, required: true }, fieldLang)
   const [delivery, setDelivery] = useState<DeliverySettings | null>(null)
@@ -181,6 +182,21 @@ export default function SettingsPage({
     setSyncedBranchId(branch.id)
   }, [branch, hoursDirty, syncedBranchId, t.settingsPage.defaults.workingHours, lang])
 
+  // The fee is typed as text and stored as a number: keeping the typed text means
+  // a trailing dot or an emptied box is never rewritten under the user's fingers,
+  // while the number the card saves stays the parsed one.
+  const [feeText, setFeeText] = useState(String(settings.deliveryFee))
+  const onFeeChange = (value: string) => {
+    setFeeText(value)
+    const parsed = value.trim() === '' ? 0 : Number(value)
+    if (Number.isFinite(parsed)) patch({ deliveryFee: parsed })
+  }
+  useEffect(() => {
+    // A branch load replaces the number under us: adopt it, but never while the
+    // text already means the same number.
+    setFeeText((current) => (Number(current) === settings.deliveryFee ? current : String(settings.deliveryFee)))
+  }, [settings.deliveryFee])
+
   const patch = (partial: Partial<RestaurantSettings>) => setSettings((current) => ({ ...current, ...partial }))
   const patchNotifications = (partial: Partial<RestaurantNotificationSettings>) =>
     setSettings((current) => ({ ...current, notifications: { ...current.notifications, ...partial } }))
@@ -191,7 +207,7 @@ export default function SettingsPage({
 
   const handleSaveCard = async (card: 'branch' | 'hours') => {
     const wrong = card === 'branch'
-      ? invalidFields([settings.restaurantName, nameRules], [settings.branchPhone, phoneRules], [settings.address, addressRules])
+      ? invalidFields([settings.restaurantName, nameRules], [settings.branchPhone, phoneRules], [settings.address, addressRules], [feeText, feeRules])
       : invalidFields(
         [settings.workingHours.weekdaysFrom, fromRules],
         [settings.workingHours.weekdaysTo, toRules],
@@ -364,22 +380,23 @@ export default function SettingsPage({
 
             <div className="mt-5 rounded-xl border border-line/70 bg-cream-50/60 p-4">
               <div className="grid gap-4 sm:grid-cols-3">
-                <Field id="settings-delivery" label={s.deliveryFee}>
-                  <div className="relative">
-                    <input
-                      id="settings-delivery"
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={settings.deliveryFee}
-                      onChange={(event) => patch({ deliveryFee: Number(event.target.value) || 0 })}
-                      className={`${INPUT} bg-white pe-12 tabular-nums`}
-                    />
+                <ValidatedField
+                  id="settings-delivery"
+                  label={s.deliveryFee}
+                  value={feeText}
+                  onChange={onFeeChange}
+                  rules={feeRules}
+                  showErrors={showErrors}
+                  type="number"
+                  min={0}
+                  step={1}
+                  inputClassName={`${INPUT} bg-white pe-12 tabular-nums`}
+                  leading={
                     <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-500">
                       {currency}
                     </span>
-                  </div>
-                </Field>
+                  }
+                />
                 <Field id="settings-minimum" label={s.minimumOrder}>
                   <div className="relative">
                     <input
