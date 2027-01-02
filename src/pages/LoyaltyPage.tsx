@@ -382,6 +382,8 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
   const pointsPerOrderRules = fieldRules({ label: l.pointsPerOrder, kind: 'integer', required: true, minValue: 0 }, lang)
   const nthRules = fieldRules({ label: l.nthMilestone, kind: 'integer', minValue: 2 }, lang)
   const nthBonusRules = fieldRules({ label: l.nthBonus, kind: 'integer', minValue: 0 }, lang)
+  const streakWindowRules = fieldRules({ label: l.streakWindow, kind: 'integer', required: true, minValue: 1 }, lang)
+  const streakGraceRules = fieldRules({ label: l.streakGrace, kind: 'integer', required: true, minValue: 0 }, lang)
   const signupRules = fieldRules({ label: l.signupBonus, kind: 'integer', required: true, minValue: 0 }, lang)
   const referralRules = fieldRules({ label: l.referralBonus, kind: 'integer', required: true, minValue: 0 }, lang)
   const simSubtotalRules = fieldRules({ label: l.simSubtotal, kind: 'number', required: true, minValue: 0 }, lang)
@@ -595,43 +597,9 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
             <div className="grid gap-2">
               {draft.priceRanges.map((range, index) => (
                 <div key={index} className="grid items-end gap-2 rounded-xl border border-line p-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Field id={`pr-min-${index}`} label={l.priceRangeMin}>
-                    <input
-                      id={`pr-min-${index}`}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      value={range.minNetAmount}
-                      onChange={(event) => patchRange(index, { minNetAmount: event.target.value })}
-                      className={INPUT}
-                    />
-                  </Field>
-                  <Field id={`pr-max-${index}`} label={l.priceRangeMax}>
-                    <input
-                      id={`pr-max-${index}`}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      placeholder={index === draft.priceRanges.length - 1 ? l.openEnded : l.noLimit}
-                      value={range.maxNetAmount}
-                      onChange={(event) => patchRange(index, { maxNetAmount: event.target.value })}
-                      className={INPUT}
-                    />
-                  </Field>
-                  <Field id={`pr-points-${index}`} label={l.priceRangePoints}>
-                    <input
-                      id={`pr-points-${index}`}
-                      type="number"
-                      min="1"
-                      step="1"
-                      inputMode="numeric"
-                      value={range.pointsAwarded}
-                      onChange={(event) => patchRange(index, { pointsAwarded: event.target.value })}
-                      className={INPUT}
-                    />
-                  </Field>
+                  <ValidatedField id={`pr-min-${index}`} label={l.priceRangeMin} value={range.minNetAmount} onChange={(value) => patchRange(index, { minNetAmount: value })} rules={fieldRules({ label: l.priceRangeMin, kind: 'number', required: true, minValue: 0 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" />
+                  <ValidatedField id={`pr-max-${index}`} label={l.priceRangeMax} value={range.maxNetAmount} onChange={(value) => patchRange(index, { maxNetAmount: value })} rules={fieldRules({ label: l.priceRangeMax, kind: 'number', required: true, minValue: 0 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="0.01" inputMode="decimal" placeholder={index === draft.priceRanges.length - 1 ? l.openEnded : l.noLimit} />
+                  <ValidatedField id={`pr-points-${index}`} label={l.priceRangePoints} value={range.pointsAwarded} onChange={(value) => patchRange(index, { pointsAwarded: value })} rules={fieldRules({ label: l.priceRangePoints, kind: 'integer', required: true, minValue: 0 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
                   <button
                     type="button"
                     onClick={() => removeRange(index)}
@@ -668,62 +636,11 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
             <div className="grid gap-2">
               {draft.tiers.map((tier, index) => (
                 <div key={index} className="grid items-end gap-2 rounded-xl border border-line p-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <Field id={`tier-code-${index}`} label={l.tierCode}>
-                    <input
-                      id={`tier-code-${index}`}
-                      type="text"
-                      maxLength={40}
-                      dir="ltr"
-                      value={tier.code}
-                      onChange={(event) => patchTier(index, { code: event.target.value })}
-                      className={`${INPUT} text-start`}
-                    />
-                  </Field>
-                  <Field id={`tier-name-ar-${index}`} label={l.tierNameAr}>
-                    <input
-                      id={`tier-name-ar-${index}`}
-                      type="text"
-                      maxLength={100}
-                      value={tier.nameAr}
-                      onChange={(event) => patchTier(index, { nameAr: event.target.value })}
-                      className={INPUT}
-                    />
-                  </Field>
-                  <Field id={`tier-name-en-${index}`} label={l.tierNameEn}>
-                    <input
-                      id={`tier-name-en-${index}`}
-                      type="text"
-                      maxLength={100}
-                      dir="ltr"
-                      value={tier.nameEn}
-                      onChange={(event) => patchTier(index, { nameEn: event.target.value })}
-                      className={`${INPUT} text-start`}
-                    />
-                  </Field>
-                  <Field id={`tier-min-${index}`} label={l.tierMin}>
-                    <input
-                      id={`tier-min-${index}`}
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      value={tier.minLifetimePoints}
-                      onChange={(event) => patchTier(index, { minLifetimePoints: event.target.value })}
-                      className={INPUT}
-                    />
-                  </Field>
-                  <Field id={`tier-mult-${index}`} label={l.tierMultiplier}>
-                    <input
-                      id={`tier-mult-${index}`}
-                      type="number"
-                      min="1"
-                      step="0.05"
-                      inputMode="decimal"
-                      value={tier.multiplier}
-                      onChange={(event) => patchTier(index, { multiplier: event.target.value })}
-                      className={INPUT}
-                    />
-                  </Field>
+                  <ValidatedField id={`tier-code-${index}`} label={l.tierCode} value={tier.code} onChange={(value) => patchTier(index, { code: value })} rules={fieldRules({ label: l.tierCode, kind: 'code', required: true, pattern: /^[A-Za-z0-9]{2,40}$/, codeHint: lang === 'ar' ? 'حروف إنجليزية وأرقام من 2 لـ 40، من غير مسافات.' : 'Latin letters and digits, 2 to 40, no spaces.' }, lang)} showErrors={showErrors} inputClassName={INPUT} type="text" maxLength={40} dir="ltr" />
+                  <ValidatedField id={`tier-name-ar-${index}`} label={l.tierNameAr} value={tier.nameAr} onChange={(value) => patchTier(index, { nameAr: value })} rules={fieldRules({ label: l.tierNameAr, kind: 'arabicText', required: true, maxLength: 100 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="text" maxLength={100} />
+                  <ValidatedField id={`tier-name-en-${index}`} label={l.tierNameEn} value={tier.nameEn} onChange={(value) => patchTier(index, { nameEn: value })} rules={fieldRules({ label: l.tierNameEn, kind: 'latinText', maxLength: 100 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="text" maxLength={100} dir="ltr" />
+                  <ValidatedField id={`tier-min-${index}`} label={l.tierMin} value={tier.minLifetimePoints} onChange={(value) => patchTier(index, { minLifetimePoints: value })} rules={fieldRules({ label: l.tierMin, kind: 'integer', required: true, minValue: 0 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="1" inputMode="numeric" />
+                  <ValidatedField id={`tier-mult-${index}`} label={l.tierMultiplier} value={tier.multiplier} onChange={(value) => patchTier(index, { multiplier: value })} rules={fieldRules({ label: l.tierMultiplier, kind: 'number', required: true, minValue: 1 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="0.05" inputMode="decimal" />
                   <button
                     type="button"
                     onClick={() => removeTier(index)}
@@ -747,93 +664,19 @@ function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict
           </div>
           {draft.streakEnabled && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field id="streak-window" label={l.streakWindow}>
-                <input
-                  id="streak-window"
-                  type="number"
-                  min="1"
-                  step="1"
-                  inputMode="numeric"
-                  value={draft.streakWindowDays}
-                  onChange={(event) => patch({ streakWindowDays: event.target.value })}
-                  className={INPUT}
-                />
-              </Field>
-              <Field id="streak-grace" label={l.streakGrace}>
-                <input
-                  id="streak-grace"
-                  type="number"
-                  min="0"
-                  step="1"
-                  inputMode="numeric"
-                  value={draft.streakGraceHours}
-                  onChange={(event) => patch({ streakGraceHours: event.target.value })}
-                  className={INPUT}
-                />
-              </Field>
+              <ValidatedField id="streak-window" label={l.streakWindow} value={draft.streakWindowDays} onChange={(value) => patch({ streakWindowDays: value })} rules={streakWindowRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+              <ValidatedField id="streak-grace" label={l.streakGrace} value={draft.streakGraceHours} onChange={(value) => patch({ streakGraceHours: value })} rules={streakGraceRules} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="1" inputMode="numeric" />
             </div>
           )}
           <h3 className="mb-2 mt-4 text-xs font-extrabold text-ink-700">{l.milestones}</h3>
           <div className="grid gap-2">
             {draft.milestones.map((milestone, index) => (
               <div key={index} className="grid items-end gap-2 rounded-xl border border-line p-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Field id={`ms-orders-${index}`} label={l.milestoneOrders}>
-                  <input
-                    id={`ms-orders-${index}`}
-                    type="number"
-                    min="1"
-                    step="1"
-                    inputMode="numeric"
-                    value={milestone.requiredStreak}
-                    onChange={(event) => patchMilestone(index, { requiredStreak: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
-                <Field id={`ms-badge-ar-${index}`} label={l.milestoneBadgeAr}>
-                  <input
-                    id={`ms-badge-ar-${index}`}
-                    type="text"
-                    maxLength={60}
-                    value={milestone.badgeNameAr}
-                    onChange={(event) => patchMilestone(index, { badgeNameAr: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
-                <Field id={`ms-badge-en-${index}`} label={l.milestoneBadgeEn}>
-                  <input
-                    id={`ms-badge-en-${index}`}
-                    type="text"
-                    maxLength={60}
-                    dir="ltr"
-                    value={milestone.badgeNameEn}
-                    onChange={(event) => patchMilestone(index, { badgeNameEn: event.target.value })}
-                    className={`${INPUT} text-start`}
-                  />
-                </Field>
-                <Field id={`ms-mult-${index}`} label={l.milestoneMultiplier}>
-                  <input
-                    id={`ms-mult-${index}`}
-                    type="number"
-                    min="1"
-                    step="0.05"
-                    inputMode="decimal"
-                    value={milestone.pointMultiplier}
-                    onChange={(event) => patchMilestone(index, { pointMultiplier: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
-                <Field id={`ms-bonus-${index}`} label={l.milestoneBonus}>
-                  <input
-                    id={`ms-bonus-${index}`}
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputMode="numeric"
-                    value={milestone.bonusPoints}
-                    onChange={(event) => patchMilestone(index, { bonusPoints: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
+                <ValidatedField id={`ms-orders-${index}`} label={l.milestoneOrders} value={milestone.requiredStreak} onChange={(value) => patchMilestone(index, { requiredStreak: value })} rules={fieldRules({ label: l.milestoneOrders, kind: 'integer', required: true, minValue: 1 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="1" inputMode="numeric" />
+                <ValidatedField id={`ms-badge-ar-${index}`} label={l.milestoneBadgeAr} value={milestone.badgeNameAr} onChange={(value) => patchMilestone(index, { badgeNameAr: value })} rules={fieldRules({ label: l.milestoneBadgeAr, kind: 'arabicText', required: true, maxLength: 60 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="text" maxLength={60} />
+                <ValidatedField id={`ms-badge-en-${index}`} label={l.milestoneBadgeEn} value={milestone.badgeNameEn} onChange={(value) => patchMilestone(index, { badgeNameEn: value })} rules={fieldRules({ label: l.milestoneBadgeEn, kind: 'latinText', maxLength: 60 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="text" maxLength={60} dir="ltr" />
+                <ValidatedField id={`ms-mult-${index}`} label={l.milestoneMultiplier} value={milestone.pointMultiplier} onChange={(value) => patchMilestone(index, { pointMultiplier: value })} rules={fieldRules({ label: l.milestoneMultiplier, kind: 'number', required: true, minValue: 1 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="1" step="0.05" inputMode="decimal" />
+                <ValidatedField id={`ms-bonus-${index}`} label={l.milestoneBonus} value={milestone.bonusPoints} onChange={(value) => patchMilestone(index, { bonusPoints: value })} rules={fieldRules({ label: l.milestoneBonus, kind: 'integer', required: true, minValue: 0 }, lang)} showErrors={showErrors} inputClassName={INPUT} type="number" min="0" step="1" inputMode="numeric" />
                 <div className={row}>
                   <span className="text-xs font-bold text-ink-700">{l.milestoneShield}</span>
                   <Switch
